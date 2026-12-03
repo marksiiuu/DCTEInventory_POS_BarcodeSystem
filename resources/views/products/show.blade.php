@@ -2,7 +2,12 @@
 @section('content')
 <div class="d-flex justify-content-between mb-3">
   <h4>{{ $product->name }} <span class="badge text-bg-{{ $product->status_badge }}">{{ $product->stock_status }}</span></h4>
-  <a href="{{ route('products.index') }}" class="btn btn-light">← Back</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'in']) }}" class="btn btn-success btn-sm">Stock in</a>
+    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'out']) }}" class="btn btn-danger btn-sm">Stock out</a>
+    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'adjustment']) }}" class="btn btn-outline-dark btn-sm">Stock count</a>
+    <a href="{{ route('products.index') }}" class="btn btn-light btn-sm">← Back</a>
+  </div>
 </div>
 
 <div class="card card-body mb-3">
@@ -30,11 +35,13 @@
     </table>
   </div>
   <div class="tab-pane fade" id="history">
-    <table class="table table-sm mb-0"><thead><tr><th>Date</th><th>Reference</th><th>Type</th><th>Qty</th><th>Balance</th><th>Reason</th><th>Employee</th></tr></thead>
+    <table class="table table-sm mb-0"><thead><tr><th>Date</th><th>Reference</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Before → after</th><th>Reason</th><th>Employee</th></tr></thead>
     @forelse($product->movements as $m)
-      <tr><td>{{ $m->created_at->format('M d, Y h:i A') }}</td><td>{{ $m->reference }}</td>
-          <td><span class="badge text-bg-{{ $m->type=='in'?'success':($m->type=='out'?'danger':'secondary') }}">{{ strtoupper($m->type) }}</span></td>
-          <td>{{ $m->quantity }}</td><td>{{ $m->balance_after }}</td><td>{{ $m->reason }}</td><td>{{ $m->user?->name ?? 'System' }}</td></tr>
+      <tr><td>{{ $m->created_at->format('M d, Y h:i A') }}</td><td><code>{{ $m->reference }}</code></td>
+          <td><span class="badge text-bg-{{ $m->type_badge }}">{{ $m->type_label }}</span></td>
+          <td class="text-end fw-semibold {{ $m->delta_class }}">{{ $m->delta_label }}</td>
+          <td class="text-end text-nowrap">{{ $m->balance_before ?? '—' }} → {{ $m->balance_after }}</td>
+          <td>{{ $m->reason ?: '—' }}</td><td>{{ $m->user?->name ?? 'System' }}</td></tr>
     @empty<tr><td colspan="7" class="text-muted">No movements yet.</td></tr>@endforelse
     </table>
   </div>

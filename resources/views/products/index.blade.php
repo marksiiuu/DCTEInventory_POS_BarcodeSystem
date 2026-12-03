@@ -67,6 +67,7 @@
           <td class="text-end text-nowrap">
             <a href="{{ route('products.show',$p) }}" class="btn btn-sm btn-outline-primary" title="View"><i class="bi bi-eye"></i></a>
             <a href="{{ route('products.show',$p) }}#history" class="btn btn-sm btn-outline-secondary" title="Stock history"><i class="bi bi-clock-history"></i></a>
+            <a href="{{ route('stock.create', ['product' => $p->id]) }}" class="btn btn-sm btn-outline-success" title="Record stock"><i class="bi bi-arrow-left-right"></i></a>
             <a href="{{ route('products.edit',$p) }}" class="btn btn-sm btn-outline-dark" title="Edit"><i class="bi bi-pencil"></i></a>
             <button class="btn btn-sm btn-outline-danger" title="Delete"
                     data-bs-toggle="modal" data-bs-target="#deleteModal"

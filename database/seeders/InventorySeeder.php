@@ -1,13 +1,16 @@
 <?php
 namespace Database\Seeders;
 
-use App\Models\{Brand, Category, Product, ProductSerial, StockMovement};
+use App\Models\{Brand, Category, Product, ProductSerial, User};
+use App\Services\StockService;
 use Illuminate\Database\Seeder;
 
 class InventorySeeder extends Seeder
 {
-    public function run(): void
+    public function run(StockService $stock): void
     {
+        $userId = User::value('id');
+
         $items = [
           // name, category, brand, model, barcode, buy, sell, qty, serial
           ['AMD Ryzen 5 5600','Processor','AMD','Ryzen 5 5600','4710001000011',5200,6500,14,'AMD5600-SN0001'],
@@ -22,6 +25,18 @@ class InventorySeeder extends Seeder
           ['Corsair CV650 Power Supply','Power Supply','Corsair','CP-9020236-NA','4710001000103',2700,3400,11,'CORCV650-SN0001'],
         ];
 
+        // Recent activity so the dashboard has something to show.
+        // item index => [type, units, days ago, reason]. Each product still ends on its qty above.
+        $activity = [
+            0 => [['out', 3, 5, 'Defective'], ['in', 6, 2, 'Purchase / restock']],
+            1 => [['in', 4, 4, 'Trade-in']],
+            2 => [['out', 1, 3, 'Damaged / lost']],
+            4 => [['in', 10, 6, 'Purchase / restock'], ['out', 2, 1, 'Defective']],
+            5 => [['out', 4, 3, 'Defective']],
+            7 => [['out', 2, 2, 'Returned to supplier']],
+            9 => [['in', 5, 1, 'Purchase / restock']],
+        ];
+
         foreach ($items as $i => [$name,$cat,$brand,$model,$barcode,$buy,$sell,$qty,$serial]) {
             $p = Product::create([
                 'product_code'   => sprintf('DCTE-%04d', $i + 1),
@@ -32,15 +47,23 @@ class InventorySeeder extends Seeder
                 'barcode'        => $barcode,
                 'purchase_price' => $buy,
                 'selling_price'  => $sell,
-                'quantity'       => $qty,
+                'quantity'       => 0,
                 'description'    => "$name - sample inventory item.",
             ]);
             ProductSerial::create(['product_id' => $p->id, 'serial_number' => $serial]);
-            StockMovement::create([
-                'product_id' => $p->id, 'type' => 'in', 'quantity' => $qty,
-                'balance_after' => $qty, 'reason' => 'Initial stock',
-                'reference' => sprintf('SI-SEED-%04d', $i + 1),
-            ]);
+
+            // Start from the stock that makes the later movements land on $qty.
+            $moves   = $activity[$i] ?? [];
+            $added   = collect($moves)->where(0, 'in')->sum(1);
+            $removed = collect($moves)->where(0, 'out')->sum(1);
+            $stock->stockIn($p, $qty + $removed - $added, 'Initial stock', $userId, now()->subDays(30));
+
+            foreach ($moves as [$type, $units, $daysAgo, $reason]) {
+                $at = now()->subDays($daysAgo)->setTime(10, 0);
+                $type === 'in'
+                    ? $stock->stockIn($p, $units, $reason, $userId, $at)
+                    : $stock->stockOut($p, $units, $reason, $userId, $at);
+            }
         }
     }
 }

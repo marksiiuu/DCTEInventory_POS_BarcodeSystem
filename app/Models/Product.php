@@ -18,7 +18,7 @@ class Product extends Model
     public function category() { return $this->belongsTo(Category::class); }
     public function brand()    { return $this->belongsTo(Brand::class); }
     public function serials()  { return $this->hasMany(ProductSerial::class); }
-    public function movements(){ return $this->hasMany(StockMovement::class)->latest(); }
+    public function movements(){ return $this->hasMany(StockMovement::class)->latest()->latest('id'); }
 
     // In Stock / Low Stock / Out of Stock
     public function getStockStatusAttribute(): string
@@ -35,6 +35,12 @@ class Product extends Model
             'Low Stock' => 'warning',
             default     => 'danger',
         };
+    }
+
+    // Low stock and out of stock: at or below the product's low-stock level
+    public function scopeNeedsRestock(Builder $q): Builder
+    {
+        return $q->whereColumn('quantity', '<=', 'low_stock_threshold');
     }
 
     public function scopeSearch(Builder $q, ?string $term): Builder
