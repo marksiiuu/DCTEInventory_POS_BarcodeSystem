@@ -1,10 +1,11 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Brand, Category, Product, ProductSerial, StockMovement};
+use App\Models\{Brand, Category, Product};
+use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
@@ -41,7 +42,7 @@ class ProductController extends Controller
         ]);
     }
 
-    public function store(Request $r)
+    public function store(Request $r, StockService $stock)
     {
         $data = $r->validate([
             'name'           => 'required|string|max:150',
@@ -59,21 +60,18 @@ class ProductController extends Controller
             'selling_price.gte'    => 'Selling price must not be lower than purchase price.',
         ]);
 
-        DB::transaction(function () use ($data) {
-            $product = Product::create($data + [
+        DB::transaction(function () use ($data, $stock) {
+            $product = Product::create(Arr::except($data, ['serial_number', 'quantity']) + [
                 'product_code' => 'DCTE-' . str_pad((Product::withTrashed()->max('id') ?? 0) + 1, 4, '0', STR_PAD_LEFT),
+                'quantity'     => 0,
             ]);
 
             if (!empty($data['serial_number'])) {
                 $product->serials()->create(['serial_number' => $data['serial_number']]);
             }
 
-            StockMovement::create([
-                'product_id' => $product->id, 'user_id' => auth()->id(),
-                'type' => 'in', 'quantity' => $data['quantity'],
-                'balance_after' => $data['quantity'], 'reason' => 'Initial stock',
-                'reference' => 'SI-' . now()->format('Ymd') . '-' . Str::upper(Str::random(4)),
-            ]);
+            // Initial stock is recorded as the first stock-in, like every other change.
+            $stock->stockIn($product, (int) $data['quantity'], 'Initial stock', auth()->id());
         });
 
         return redirect()->route('products.index')->with('success', 'Product saved successfully.');

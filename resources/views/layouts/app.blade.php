@@ -10,10 +10,12 @@
     body{background:#f4f6f9}
     .sidebar{width:250px;min-height:100vh;background:#0f172a;transition:margin .2s}
     .sidebar a{color:#cbd5e1;text-decoration:none;display:block;padding:.65rem 1.25rem;border-radius:.5rem;margin:2px 10px}
+    .sidebar a.sub{padding:.4rem 1.25rem .4rem 2.9rem;font-size:.9rem}
     .sidebar a:hover,.sidebar a.active{background:#1e3a8a;color:#fff}
     .sidebar.collapsed{margin-left:-250px}
     .card{border:0;border-radius:.75rem;box-shadow:0 1px 3px rgba(0,0,0,.08)}
   </style>
+  @stack('styles')
 </head>
 <body>
 <div class="d-flex">
@@ -21,9 +23,11 @@
     <div class="text-white fw-bold fs-5 px-4 mb-3"><i class="bi bi-pc-display"></i> DCTE</div>
     <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
     <a href="{{ route('products.index') }}" class="{{ request()->routeIs('products.*') ? 'active' : '' }}"><i class="bi bi-box-seam me-2"></i>Inventory Management</a>
+    <a href="{{ route('categories.index') }}" class="sub {{ request()->routeIs('categories.*') ? 'active' : '' }}">Categories</a>
+    <a href="{{ route('brands.index') }}" class="sub {{ request()->routeIs('brands.*') ? 'active' : '' }}">Brands</a>
     <a href="#"><i class="bi bi-plus-square me-2"></i>Product Registration</a>
     <a href="#"><i class="bi bi-upc-scan me-2"></i>Barcode Scanner</a>
-    <a href="#"><i class="bi bi-arrow-left-right me-2"></i>Stock Management</a>
+    <a href="{{ route('stock.index') }}" class="{{ request()->routeIs('stock.*') ? 'active' : '' }}"><i class="bi bi-arrow-left-right me-2"></i>Stock Management</a>
     <a href="#"><i class="bi bi-cart3 me-2"></i>Point of Sale (POS)</a>
     <a href="#"><i class="bi bi-receipt me-2"></i>Sales Transactions</a>
     <a href="#"><i class="bi bi-graph-up me-2"></i>Sales Reports</a>
@@ -57,6 +61,9 @@
     <main class="p-4">
       @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show">{{ session('success') }}<button class="btn-close" data-bs-dismiss="alert"></button></div>
+      @endif
+      @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show">{{ session('error') }}<button class="btn-close" data-bs-dismiss="alert"></button></div>
       @endif
       @yield('content')
     </main>
