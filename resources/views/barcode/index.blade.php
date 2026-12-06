@@ -1,0 +1,163 @@
+@extends('layouts.app')
+@section('title', 'Barcode Scanner')
+
+@section('content')
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="mb-0 fw-bold">Barcode &amp; Serial Scanner</h4>
+    <small class="text-muted">Scan a USB/Bluetooth barcode or enter a product code / serial number</small>
+  </div>
+  <a href="{{ route('pos.index') }}" class="btn btn-sm text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD, #64A1E1);">
+    <i class="bi bi-cart3 me-1"></i> Open POS
+  </a>
+</div>
+
+<div class="card card-body mb-4">
+  <form method="GET" action="{{ route('barcode.index') }}" class="row g-2 align-items-center">
+    <div class="col-md-9">
+      <div class="input-group input-group-lg">
+        <span class="input-group-text bg-white"><i class="bi bi-upc-scan text-primary"></i></span>
+        <input
+          type="text"
+          name="code"
+          value="{{ $code }}"
+          class="form-control"
+          placeholder="Scan or type barcode (e.g. 4710001000011), DCTE-0001, or serial number..."
+          autofocus
+          autocomplete="off"
+        >
+      </div>
+    </div>
+    <div class="col-md-3 d-grid">
+      <button class="btn btn-lg text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+        <i class="bi bi-search me-1"></i> Look Up
+      </button>
+    </div>
+  </form>
+
+  <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
+    <span class="small text-muted">Quick test:</span>
+    @foreach($recentProducts->take(5) as $rp)
+      <a href="{{ route('barcode.index', ['code' => $rp->barcode]) }}" class="badge rounded-pill text-bg-light border text-decoration-none">
+        {{ $rp->barcode }} ({{ $rp->product_code }})
+      </a>
+    @endforeach
+  </div>
+</div>
+
+@if($code !== '' && !$product)
+  <div class="alert alert-warning d-flex align-items-center gap-2">
+    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+    <div>No product or serial number matched <strong>{{ $code }}</strong>. Try another barcode or <a href="{{ route('products.create') }}" class="alert-link">register a new product</a>.</div>
+  </div>
+@endif
+
+@if($product)
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card card-body h-100">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <span class="badge bg-{{ $product->status_badge }} mb-2">{{ $product->stock_status }}</span>
+            <h5 class="fw-bold mb-1">{{ $product->name }}</h5>
+            <div class="text-muted small">{{ $product->product_code }} · {{ $product->category?->name }} · {{ $product->brand?->name }} ({{ $product->model }})</div>
+          </div>
+          <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-outline-secondary">
+            Full Details <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+        </div>
+
+        @if($matchedSerial)
+          <div class="alert alert-info py-2 px-3 small mb-3">
+            <i class="bi bi-cpu me-1"></i> Matched Serial: <strong>{{ $matchedSerial->serial_number }}</strong>
+            (Status: <span class="text-uppercase fw-semibold">{{ $matchedSerial->status }}</span>)
+          </div>
+        @endif
+
+        <div class="row g-3 text-center mb-3">
+          <div class="col-4">
+            <div class="p-3 rounded-3 bg-light">
+              <div class="small text-muted">Barcode</div>
+              <div class="fw-bold font-monospace">{{ $product->barcode }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-3 rounded-3 bg-light">
+              <div class="small text-muted">Selling Price</div>
+              <div class="fw-bold fs-5 text-dark">₱{{ number_format($product->selling_price, 2) }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-3 rounded-3 bg-light">
+              <div class="small text-muted">On Hand</div>
+              <div class="fw-bold fs-5">{{ number_format($product->quantity) }}</div>
+            </div>
+          </div>
+        </div>
+
+        <h6 class="fw-semibold mt-2 mb-2">Recent Stock Movements</h6>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ref</th>
+                <th>Type</th>
+                <th>Qty</th>
+                <th>After</th>
+                <th>Reason</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse($product->movements->take(5) as $m)
+                <tr>
+                  <td class="font-monospace small">{{ $m->reference }}</td>
+                  <td><span class="badge bg-{{ $m->type === 'in' ? 'success' : ($m->type === 'out' ? 'danger' : 'secondary') }}">{{ strtoupper($m->type) }}</span></td>
+                  <td>{{ $m->quantity }}</td>
+                  <td>{{ $m->balance_after }}</td>
+                  <td class="small text-muted">{{ $m->reason }}</td>
+                  <td class="small text-muted">{{ $m->created_at->diffForHumans() }}</td>
+                </tr>
+              @empty
+                <tr><td colspan="6" class="text-center text-muted py-3">No movements recorded yet.</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card card-body">
+        <h6 class="fw-bold mb-3"><i class="bi bi-lightning-charge me-1 text-warning"></i>Quick Stock Adjustment</h6>
+        <form method="POST" action="{{ route('barcode.quick-stock') }}" class="vstack gap-3">
+          @csrf
+          <input type="hidden" name="product_id" value="{{ $product->id }}">
+
+          <div>
+            <label class="form-label small fw-semibold">Action Type</label>
+            <select name="type" class="form-select">
+              <option value="in">Stock In (+ Add units)</option>
+              <option value="out">Stock Out (- Remove units)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="form-label small fw-semibold">Quantity</label>
+            <input type="number" name="quantity" value="1" min="1" max="10000" class="form-control" required>
+          </div>
+
+          <div>
+            <label class="form-label small fw-semibold">Reason / Note (optional)</label>
+            <input type="text" name="reason" class="form-control" placeholder="e.g. Delivery restock, damaged unit...">
+          </div>
+
+          <button class="btn text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+            <i class="bi bi-check2-circle me-1"></i> Apply Stock Update
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+@endif
+@endsection
