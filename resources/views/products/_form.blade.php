@@ -20,13 +20,13 @@
     <input name="model" value="{{ old('model', $product->model ?? '') }}" class="form-control @error('model') is-invalid @enderror">
     @error('model')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
-  <div class="col-md-4"><label class="form-label">Barcode / Product Code * <small class="text-muted">(USB scan ready)</small></label>
-    <input name="barcode" value="{{ old('barcode', $product->barcode ?? '') }}" class="form-control usb-no-submit @error('barcode') is-invalid @enderror" autocomplete="off">
+  <div class="col-md-4"><label class="form-label">UPC / Barcode * <small class="text-muted">(USB scan ready)</small></label>
+    <input name="barcode" value="{{ old('barcode', $product->barcode ?? request('barcode', '')) }}" class="form-control usb-no-submit @error('barcode') is-invalid @enderror" @if(!$isEdit && !request('barcode')) autofocus @endif autocomplete="off">
     @error('barcode')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
   @unless($isEdit)
-  <div class="col-md-4"><label class="form-label">Serial Number <small class="text-muted">(USB scan ready)</small></label>
-    <input name="serial_number" value="{{ old('serial_number') }}" class="form-control usb-no-submit @error('serial_number') is-invalid @enderror" autofocus autocomplete="off">
+  <div class="col-md-4"><label class="form-label">Serial Number <small class="text-muted">(optional)</small></label>
+    <input name="serial_number" value="{{ old('serial_number') }}" class="form-control usb-no-submit @error('serial_number') is-invalid @enderror" autocomplete="off">
     @error('serial_number')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
   @endunless
 

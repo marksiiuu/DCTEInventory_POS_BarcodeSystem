@@ -80,4 +80,14 @@ class CatalogTest extends TestCase
         $this->actingAs($this->user)->delete("/brands/{$product->brand_id}")->assertSessionHas('error');
         $this->assertNotNull(Brand::find($product->brand_id));
     }
+
+    public function test_categories_and_brands_buttons_are_inside_inventory_not_sidebar(): void
+    {
+        $response = $this->actingAs($this->user)->get('/inventory');
+
+        $response->assertOk()
+            ->assertSee(route('categories.index'), false)
+            ->assertSee(route('brands.index'), false)
+            ->assertDontSee('<div class="sidebar-sub-group">', false);
+    }
 }

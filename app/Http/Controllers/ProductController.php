@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Brand, Category, Product};
+use App\Models\{Brand, Category, Product, ProductSerial};
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +81,25 @@ class ProductController extends Controller
     {
         $product->load(['category','brand','serials','movements.user']);
         return view('products.show', compact('product'));
+    }
+
+    public function storeSerial(Request $r, Product $product)
+    {
+        $data = $r->validate([
+            'serial_number' => ['required', 'string', 'max:100', 'unique:product_serials,serial_number'],
+        ], [
+            'serial_number.unique' => 'This serial number is already registered.',
+        ]);
+
+        $serial = trim($data['serial_number']);
+        $product->serials()->create([
+            'serial_number' => $serial,
+            'status'        => 'in_stock',
+        ]);
+
+        return redirect()
+            ->route('products.show', $product)
+            ->with('success', "Serial number {$serial} registered.");
     }
 
     public function edit(Product $product)

@@ -7,7 +7,9 @@ use App\Models\ProductSerial;
 use App\Models\StockMovement;
 use App\Services\StockService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StockMovementController extends Controller
 {
@@ -44,26 +46,56 @@ class StockMovementController extends Controller
         $type = $r->input('type');
 
         $data = $r->validate([
-            'type'       => ['required', Rule::in(StockMovement::TYPES)],
-            'product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
-            'quantity'   => ['required', 'integer', $type === 'adjustment' ? 'min:0' : 'min:1', 'max:100000'],
-            'reason'     => ['required', Rule::in(StockMovement::REASONS[$type] ?? [])],
-            'note'       => ['nullable', 'string', 'max:120', Rule::requiredIf($r->input('reason') === 'Other')],
+            'type'           => ['required', Rule::in(StockMovement::TYPES)],
+            'product_id'     => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
+            'quantity'       => ['required', 'integer', $type === 'adjustment' ? 'min:0' : 'min:1', 'max:100000'],
+            'reason'         => ['required', Rule::in(StockMovement::REASONS[$type] ?? [])],
+            'note'           => ['nullable', 'string', 'max:120', Rule::requiredIf($r->input('reason') === 'Other')],
+            'serial_numbers' => ['nullable', 'string', 'max:2000'],
         ], [
             'reason.in'     => 'Choose one of the listed reasons.',
             'note.required' => 'Add a short note when the reason is "Other".',
         ]);
+
+        $serials = [];
+        if ($data['type'] === 'in' && filled($data['serial_numbers'] ?? null)) {
+            $serials = array_values(array_unique(array_filter(array_map(
+                'trim',
+                preg_split('/[\r\n,]+/', $data['serial_numbers']) ?: []
+            ))));
+
+            if ($serials !== []) {
+                $existing = ProductSerial::whereIn('serial_number', $serials)->pluck('serial_number')->all();
+                if ($existing !== []) {
+                    throw ValidationException::withMessages([
+                        'serial_numbers' => 'Already registered serial number(s): ' . implode(', ', $existing),
+                    ]);
+                }
+            }
+        }
 
         $reason = $data['reason'] . (filled($data['note'] ?? null) ? ' — ' . trim($data['note']) : '');
         $qty    = (int) $data['quantity'];
         $userId = auth()->id();
 
         // A ValidationException from the service (removing more than is on hand) goes back to the form.
-        $movement = match ($data['type']) {
-            'in'         => $stock->stockIn($data['product_id'], $qty, $reason, $userId),
-            'out'        => $stock->stockOut($data['product_id'], $qty, $reason, $userId),
-            'adjustment' => $stock->adjust($data['product_id'], $qty, $reason, $userId),
-        };
+        $movement = DB::transaction(function () use ($data, $stock, $qty, $reason, $userId, $serials) {
+            $movement = match ($data['type']) {
+                'in'         => $stock->stockIn($data['product_id'], $qty, $reason, $userId),
+                'out'        => $stock->stockOut($data['product_id'], $qty, $reason, $userId),
+                'adjustment' => $stock->adjust($data['product_id'], $qty, $reason, $userId),
+            };
+
+            foreach ($serials as $sn) {
+                ProductSerial::create([
+                    'product_id'    => $data['product_id'],
+                    'serial_number' => $sn,
+                    'status'        => 'in_stock',
+                ]);
+            }
+
+            return $movement;
+        });
         $movement->load('product');
 
         $message = match ($movement->type) {

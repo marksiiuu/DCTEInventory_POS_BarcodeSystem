@@ -198,13 +198,9 @@
     </a>
 
     <div class="sidebar-section">Inventory</div>
-    <a href="{{ route('products.index') }}" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit') ? 'active' : '' }}">
+    <a href="{{ route('products.index') }}" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit', 'categories.*', 'brands.*') ? 'active' : '' }}">
       <i class="bi bi-box-seam"></i><span>Inventory Management</span>
     </a>
-    <div class="sidebar-sub-group">
-      <a href="{{ route('categories.index') }}" class="nav-sub-link {{ request()->routeIs('categories.*') ? 'active' : '' }}">Categories</a>
-      <a href="{{ route('brands.index') }}" class="nav-sub-link {{ request()->routeIs('brands.*') ? 'active' : '' }}">Brands</a>
-    </div>
     <a href="{{ route('products.create') }}" class="nav-item-link {{ request()->routeIs('products.create') ? 'active' : '' }}">
       <i class="bi bi-plus-square"></i><span>Product Registration</span>
     </a>
@@ -229,16 +225,18 @@
       <i class="bi bi-clipboard-data"></i><span>Inventory Reports</span>
     </a>
 
-    <div class="sidebar-section">Administration</div>
-    <a href="{{ route('audit-logs.index') }}" class="nav-item-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
-      <i class="bi bi-journal-text"></i><span>Audit Logs</span>
-    </a>
-    <a href="{{ route('users.index') }}" class="nav-item-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
-      <i class="bi bi-people"></i><span>User Management</span>
-    </a>
-    <a href="{{ route('settings.index') }}" class="nav-item-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
-      <i class="bi bi-gear"></i><span>Settings</span>
-    </a>
+    @if(auth()->user()?->hasRole('Admin'))
+      <div class="sidebar-section">Administration</div>
+      <a href="{{ route('audit-logs.index') }}" class="nav-item-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
+        <i class="bi bi-journal-text"></i><span>Audit Logs</span>
+      </a>
+      <a href="{{ route('users.index') }}" class="nav-item-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
+        <i class="bi bi-people"></i><span>User Management</span>
+      </a>
+      <a href="{{ route('settings.index') }}" class="nav-item-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
+        <i class="bi bi-gear"></i><span>Settings</span>
+      </a>
+    @endif
 
     <div class="sidebar-footer d-flex align-items-center justify-content-between">
       <span>DCTE System</span>

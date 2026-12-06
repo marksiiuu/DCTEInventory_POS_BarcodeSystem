@@ -15,7 +15,7 @@
     <div class="col-md-4"><small class="text-muted">Product ID</small><div>{{ $product->product_code }}</div></div>
     <div class="col-md-4"><small class="text-muted">Category / Brand</small><div>{{ $product->category->name }} / {{ $product->brand->name }}</div></div>
     <div class="col-md-4"><small class="text-muted">Model</small><div>{{ $product->model }}</div></div>
-    <div class="col-md-4 mt-3"><small class="text-muted">Barcode</small><div><code>{{ $product->barcode }}</code></div></div>
+    <div class="col-md-4 mt-3"><small class="text-muted">UPC / Barcode</small><div><code>{{ $product->barcode }}</code></div></div>
     <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
     <div class="col-md-4 mt-3"><small class="text-muted">Price (buy / sell)</small><div>₱{{ number_format($product->purchase_price,2) }} / ₱{{ number_format($product->selling_price,2) }}</div></div>
     <div class="col-12 mt-3"><small class="text-muted">Description</small><div>{{ $product->description ?: '—' }}</div></div>
@@ -28,6 +28,18 @@
 </ul>
 <div class="tab-content card card-body border-top-0 rounded-top-0">
   <div class="tab-pane fade show active" id="serials">
+    <form method="POST" action="{{ route('products.serials.store', $product) }}" class="row g-2 align-items-start mb-3">
+      @csrf
+      <div class="col-sm-8 col-md-6">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-upc"></i></span>
+          <input type="text" name="serial_number" value="{{ old('serial_number') }}" class="form-control @error('serial_number') is-invalid @enderror" placeholder="Add serial number..." autocomplete="off" required>
+          <button class="btn btn-primary">Add Serial</button>
+        </div>
+        @error('serial_number')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+      </div>
+    </form>
+
     <table class="table table-sm mb-0"><thead><tr><th>Serial Number</th><th>Status</th><th>Registered</th></tr></thead>
     @forelse($product->serials as $s)
       <tr><td><code>{{ $s->serial_number }}</code></td><td>{{ ucfirst(str_replace('_',' ',$s->status)) }}</td><td>{{ $s->created_at->format('M d, Y') }}</td></tr>
