@@ -48,7 +48,7 @@
 @if($code !== '' && !$product)
   <div class="alert alert-warning d-flex align-items-center gap-2">
     <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-    <div>No product or serial number matched <strong>{{ $code }}</strong>. Try another barcode or <a href="{{ route('products.create') }}" class="alert-link">register a new product</a>.</div>
+    <div>No product or serial number matched <strong>{{ $code }}</strong>. Try another barcode or <a href="{{ route('products.create', ['barcode' => $code]) }}" class="alert-link">register a new product</a>.</div>
   </div>
 @endif
 

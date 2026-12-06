@@ -23,6 +23,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('inventory', ProductController::class)
         ->parameters(['inventory' => 'product'])
         ->names('products');
+    Route::post('/inventory/{product}/serials', [ProductController::class, 'storeSerial'])
+        ->name('products.serials.store');
 
     // Barcode Scanner
     Route::get('/barcode-scanner', [BarcodeController::class, 'index'])->name('barcode.index');
@@ -46,11 +48,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
     Route::get('/reports/inventory', [ReportController::class, 'inventory'])->name('reports.inventory');
 
-    // Administration
-    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
-    Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
-    Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+    // Administration (Admin only)
+    Route::middleware('role:Admin')->group(function () {
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
+        Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+    });
 
     // Categories and brands used by the product form
     Route::resource('categories', CategoryController::class)

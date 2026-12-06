@@ -4,10 +4,16 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h4 class="mb-0">Inventory Management</h4>
-  <div class="d-flex align-items-center gap-2">
+  <div class="d-flex flex-wrap align-items-center gap-2">
     <span class="badge rounded-pill text-bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
       <i class="bi bi-usb-symbol me-1"></i>USB Scanner Ready
     </span>
+    <a href="{{ route('categories.index') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-tags me-1"></i>Categories
+    </a>
+    <a href="{{ route('brands.index') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-award me-1"></i>Brands
+    </a>
     <a href="{{ route('products.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add Product</a>
   </div>
 </div>

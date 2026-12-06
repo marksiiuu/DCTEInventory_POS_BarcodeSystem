@@ -23,11 +23,21 @@
   </div>
 
   <div class="mb-3">
+    <label class="form-label" for="upc-scan">Scan UPC / Barcode <small class="text-muted">(USB scanner ready)</small></label>
+    <div class="input-group">
+      <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+      <input type="text" id="upc-scan" class="form-control" placeholder="Scan product UPC, product code, or serial number..." autocomplete="off">
+      <button type="button" id="upc-find-btn" class="btn btn-outline-primary">Find</button>
+    </div>
+    <div class="form-text" id="upc-feedback"></div>
+  </div>
+
+  <div class="mb-3">
     <label class="form-label" for="product_id">Product *</label>
     <select name="product_id" id="product_id" class="form-select @error('product_id') is-invalid @enderror">
       <option value="">Select a product</option>
       @foreach($products as $p)
-        <option value="{{ $p->id }}" data-qty="{{ $p->quantity }}" @selected($selectedProduct == $p->id)>{{ $p->product_code }} — {{ $p->name }}</option>
+        <option value="{{ $p->id }}" data-qty="{{ $p->quantity }}" data-barcode="{{ $p->barcode }}" data-code="{{ $p->product_code }}" @selected($selectedProduct == $p->id)>{{ $p->product_code }} — {{ $p->name }} ({{ $p->barcode }})</option>
       @endforeach
     </select>
     @error('product_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -47,6 +57,12 @@
     </div>
   </div>
   <div class="form-text mb-3" id="qty-help"></div>
+
+  <div class="mb-3" id="serial-numbers-wrap">
+    <label class="form-label" for="serial_numbers">Serial Number(s) <small class="text-muted">(optional — one per line or comma-separated)</small></label>
+    <textarea name="serial_numbers" id="serial_numbers" rows="2" class="form-control @error('serial_numbers') is-invalid @enderror" placeholder="Optional: enter serial numbers for incoming units">{{ old('serial_numbers') }}</textarea>
+    @error('serial_numbers')<div class="invalid-feedback">{{ $message }}</div>@enderror
+  </div>
 
   <div class="mb-3">
     <label class="form-label" for="note">Note</label>
@@ -75,6 +91,12 @@
   const reason = document.getElementById('reason');
   const qty = document.getElementById('quantity');
   const productSel = document.getElementById('product_id');
+  const serialWrap = document.getElementById('serial-numbers-wrap');
+  const upcInput = document.getElementById('upc-scan');
+  const upcBtn = document.getElementById('upc-find-btn');
+  const upcFeedback = document.getElementById('upc-feedback');
+  const createProductBaseUrl = @json(route('products.create'));
+  const lookupUrl = @json(route('barcode.lookup'));
 
   function currentType() { return document.querySelector('input[name="type"]:checked')?.value || "in"; }
 
@@ -90,6 +112,7 @@
     document.getElementById('qty-label').textContent = QTY_LABEL[t];
     document.getElementById('qty-help').textContent = QTY_HELP[t];
     qty.min = t === "adjustment" ? 0 : 1;
+    serialWrap.classList.toggle('d-none', t !== 'in');
   }
 
   function refreshOnHand() {
@@ -97,10 +120,56 @@
     document.getElementById('on-hand').textContent = opt && opt.value ? "On hand now: " + opt.dataset.qty : "";
   }
 
+  async function selectByUpc() {
+    const code = upcInput.value.trim();
+    if (!code) return;
+
+    const lower = code.toLowerCase();
+    let matchedOpt = Array.from(productSel.options).find(o =>
+      o.value && ((o.dataset.barcode || '').toLowerCase() === lower || (o.dataset.code || '').toLowerCase() === lower)
+    );
+
+    if (!matchedOpt) {
+      try {
+        const res = await fetch(`${lookupUrl}?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (res.ok && data.found && data.product) {
+          matchedOpt = Array.from(productSel.options).find(o => Number(o.value) === Number(data.product.id));
+        }
+      } catch (err) {}
+    }
+
+    if (matchedOpt) {
+      productSel.value = matchedOpt.value;
+      refreshOnHand();
+      upcFeedback.className = 'form-text text-success';
+      upcFeedback.textContent = `Matched: ${matchedOpt.textContent}`;
+      upcInput.value = '';
+      qty.focus();
+      qty.select();
+    } else {
+      upcFeedback.className = 'form-text text-danger';
+      upcFeedback.innerHTML = '';
+      upcFeedback.append(`No product matched "${code}". `);
+      const link = document.createElement('a');
+      link.href = `${createProductBaseUrl}?barcode=${encodeURIComponent(code)}`;
+      link.textContent = 'Register new product with this UPC';
+      upcFeedback.appendChild(link);
+    }
+  }
+
+  upcInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      selectByUpc();
+    }
+  });
+  upcBtn.addEventListener('click', selectByUpc);
+
   typeInputs.forEach(i => i.addEventListener('change', refreshType));
   productSel.addEventListener('change', refreshOnHand);
   refreshType(); refreshOnHand();
-  (productSel.value ? qty : productSel).focus();
+  (productSel.value ? qty : upcInput).focus();
 </script>
 @endpush
 @endsection
