@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Sale extends Model
@@ -18,6 +19,10 @@ class Sale extends Model
         'amount_paid',
         'change_amount',
         'notes',
+        'status',
+        'void_reason',
+        'voided_at',
+        'voided_by',
     ];
 
     protected $casts = [
@@ -27,6 +32,7 @@ class Sale extends Model
         'total' => 'decimal:2',
         'amount_paid' => 'decimal:2',
         'change_amount' => 'decimal:2',
+        'voided_at' => 'datetime',
     ];
 
     public function user()
@@ -34,8 +40,23 @@ class Sale extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function voidedBy()
+    {
+        return $this->belongsTo(User::class, 'voided_by');
+    }
+
     public function items()
     {
         return $this->hasMany(SaleItem::class);
+    }
+
+    public function scopeCompleted(Builder $q): Builder
+    {
+        return $q->where('status', 'completed');
+    }
+
+    public function isVoided(): bool
+    {
+        return $this->status === 'voided';
     }
 }

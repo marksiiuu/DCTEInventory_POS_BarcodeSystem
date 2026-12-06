@@ -20,11 +20,26 @@
   </a>
   <div class="d-flex gap-2">
     <a href="{{ route('pos.index') }}" class="btn btn-sm btn-outline-primary">New Sale</a>
+    @if(!$sale->isVoided())
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#voidSaleModal">
+        <i class="bi bi-arrow-counterclockwise me-1"></i> Void / Return
+      </button>
+    @endif
     <button onclick="window.print()" class="btn btn-sm text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
       <i class="bi bi-printer me-1"></i> Print Receipt
     </button>
   </div>
 </div>
+
+@if($sale->isVoided())
+  <div class="alert alert-danger mx-auto mb-3" style="max-width: 680px;">
+    <div class="fw-bold"><i class="bi bi-x-octagon me-1"></i> This sale was VOIDED &amp; RETURNED</div>
+    <div class="small mt-1">
+      Reason: <strong>{{ $sale->void_reason }}</strong> ·
+      By {{ $sale->voidedBy?->name ?? 'System' }} on {{ $sale->voided_at?->format('M d, Y h:i A') }}
+    </div>
+  </div>
+@endif
 
 <div class="card receipt-card mx-auto" style="max-width: 680px;">
   <div class="card-body p-4 p-md-5">
@@ -112,4 +127,29 @@
     </div>
   </div>
 </div>
+
+@if(!$sale->isVoided())
+  <div class="modal fade no-print" id="voidSaleModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form method="POST" action="{{ route('sales.void', $sale) }}" class="modal-content">
+        @csrf
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold text-danger">Void / Return {{ $sale->invoice_number }}</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">
+            Voiding this sale will restore all sold quantities back to inventory and mark any attached serial numbers as <strong>in stock</strong>.
+          </p>
+          <label class="form-label small fw-semibold">Reason for Void / Return</label>
+          <input name="void_reason" class="form-control" placeholder="e.g. Customer returned item, wrong item scanned..." required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-danger">Confirm Void &amp; Restore Stock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+@endif
 @endsection

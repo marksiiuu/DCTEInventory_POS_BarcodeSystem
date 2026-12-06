@@ -9,9 +9,14 @@
     <h4 class="mb-0 fw-bold">Point of Sale (POS)</h4>
     <small class="text-muted">Scan barcodes or click products to add to the current transaction</small>
   </div>
-  <a href="{{ route('sales.index') }}" class="btn btn-sm btn-outline-secondary">
-    <i class="bi bi-receipt me-1"></i> Sales History
-  </a>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge rounded-pill text-bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
+      <i class="bi bi-usb-symbol me-1"></i>USB Scanner Ready
+    </span>
+    <a href="{{ route('sales.index') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-receipt me-1"></i> Sales History
+    </a>
+  </div>
 </div>
 
 <div class="row g-4">
@@ -29,14 +34,25 @@
           <div class="input-group">
             <span class="input-group-text bg-white"><i class="bi bi-upc-scan text-primary"></i></span>
             <input id="posBarcode" type="text" class="form-control" placeholder="Scan barcode & Enter" autofocus autocomplete="off">
+            <button type="button" id="openCamBtn" class="btn btn-outline-secondary" title="Scan with Camera">
+              <i class="bi bi-camera"></i>
+            </button>
           </div>
         </div>
+      </div>
+      <!-- Category Filter Tabs -->
+      <div class="d-flex flex-wrap gap-1.5 mt-3" id="categoryTabs">
+        <button type="button" class="btn btn-sm btn-dark cat-tab active" data-cat="all">All</button>
+        @foreach($categories as $cat)
+          <button type="button" class="btn btn-sm btn-outline-secondary cat-tab" data-cat="{{ $cat->id }}">{{ $cat->name }}</button>
+        @endforeach
       </div>
     </div>
 
     <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3" id="posProductGrid">
       @foreach($products as $p)
         <div class="col pos-product-card"
+             data-cat="{{ $p->category_id }}"
              data-search="{{ strtolower($p->name . ' ' . $p->product_code . ' ' . $p->barcode . ' ' . ($p->brand?->name ?? '')) }}">
           <div class="card h-100 {{ $p->quantity <= 0 ? 'opacity-50' : '' }}">
             <div class="card-body d-flex flex-column justify-content-between p-3">
@@ -118,6 +134,15 @@
         </div>
       </div>
 
+      <!-- Quick Cash Tender Buttons -->
+      <div class="d-flex flex-wrap gap-1 mb-3">
+        <button type="button" class="btn btn-sm btn-outline-primary quick-cash" data-mode="exact">Exact</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="100">{{ $currency }}100</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="500">{{ $currency }}500</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="1000">{{ $currency }}1,000</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="5000">{{ $currency }}5,000</button>
+      </div>
+
       <div class="bg-light rounded-3 p-3 mb-3 small">
         <div class="d-flex justify-content-between mb-1">
           <span class="text-muted">Subtotal</span>
@@ -153,9 +178,27 @@
     </div>
   </div>
 </div>
+
+<!-- Camera Barcode Scanner Modal -->
+<div class="modal fade" id="camScannerModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="bi bi-camera me-1"></i> Camera Barcode Scanner</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="camReader" style="width: 100%;"></div>
+        <div class="small text-muted mt-2 text-center">Point your camera at a product barcode.</div>
+      </div>
+    </div>
+  </div>
+</div>
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/usb-scanner.js') }}"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 (() => {
   const currency = @json($currency);
@@ -282,34 +325,98 @@
     });
   });
 
-  document.getElementById('posSearch').addEventListener('input', (e) => {
-    const q = e.target.value.trim().toLowerCase();
+  let activeCat = 'all';
+  function applyFilters() {
+    const q = document.getElementById('posSearch').value.trim().toLowerCase();
     document.querySelectorAll('.pos-product-card').forEach(card => {
-      card.classList.toggle('d-none', q !== '' && !card.dataset.search.includes(q));
+      const matchSearch = q === '' || card.dataset.search.includes(q);
+      const matchCat = activeCat === 'all' || card.dataset.cat === activeCat;
+      card.classList.toggle('d-none', !(matchSearch && matchCat));
+    });
+  }
+
+  document.getElementById('posSearch').addEventListener('input', applyFilters);
+  document.querySelectorAll('.cat-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      activeCat = tab.dataset.cat;
+      document.querySelectorAll('.cat-tab').forEach(t => {
+        t.classList.remove('btn-dark', 'active');
+        t.classList.add('btn-outline-secondary');
+      });
+      tab.classList.remove('btn-outline-secondary');
+      tab.classList.add('btn-dark', 'active');
+      applyFilters();
     });
   });
+
+  document.querySelectorAll('.quick-cash').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+      const discount = Math.min(Number(document.getElementById('discountInput').value || 0), subtotal);
+      const taxable = Math.max(0, subtotal - discount);
+      const total = taxable + taxable * (taxRate / 100);
+      document.getElementById('amountPaidInput').value = btn.dataset.mode === 'exact'
+        ? total.toFixed(2)
+        : Number(btn.dataset.amt).toFixed(2);
+      updateTotals();
+    });
+  });
+
+  async function lookupBarcodeAndAdd(code) {
+    const res = await fetch(`{{ route('barcode.lookup') }}?code=${encodeURIComponent(code)}`);
+    const data = await res.json();
+    if (!res.ok || !data.found) {
+      showError(data.message || 'Product not found.');
+      return false;
+    }
+    addProduct({
+      id: data.product.id,
+      code: data.product.product_code,
+      name: data.product.name,
+      price: data.product.selling_price,
+      stock: data.product.quantity,
+      serials: data.product.available_serials || [],
+    });
+    return true;
+  }
 
   document.getElementById('posBarcode').addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const code = e.target.value.trim();
     if (!code) return;
-    const res = await fetch(`{{ route('barcode.lookup') }}?code=${encodeURIComponent(code)}`);
-    const data = await res.json();
-    if (!res.ok || !data.found) {
-      showError(data.message || 'Product not found.');
-    } else {
-      addProduct({
-        id: data.product.id,
-        code: data.product.product_code,
-        name: data.product.name,
-        price: data.product.selling_price,
-        stock: data.product.quantity,
-        serials: data.product.available_serials || [],
-      });
+    if (await lookupBarcodeAndAdd(code)) {
       e.target.value = '';
     }
   });
+
+  let html5Qr = null;
+  const camModalEl = document.getElementById('camScannerModal');
+  const camModal = new bootstrap.Modal(camModalEl);
+  document.getElementById('openCamBtn').addEventListener('click', () => {
+    camModal.show();
+    if (typeof Html5Qrcode === 'undefined') return;
+    html5Qr = new Html5Qrcode('camReader');
+    html5Qr.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 240, height: 120 } },
+      async (decodedText) => {
+        if (html5Qr) { await html5Qr.stop().catch(() => {}); html5Qr = null; }
+        camModal.hide();
+        await lookupBarcodeAndAdd(decodedText.trim());
+      }
+    ).catch(() => {});
+  });
+  camModalEl.addEventListener('hidden.bs.modal', () => {
+    if (html5Qr) { html5Qr.stop().catch(() => {}); html5Qr = null; }
+  });
+
+  // Global USB barcode scanner: works anywhere on the POS page
+  if (typeof window.initUsbBarcodeScanner === 'function') {
+    window.initUsbBarcodeScanner(async (code) => {
+      await lookupBarcodeAndAdd(code);
+    });
+  }
 
   document.getElementById('discountInput').addEventListener('input', updateTotals);
   document.getElementById('amountPaidInput').addEventListener('input', updateTotals);

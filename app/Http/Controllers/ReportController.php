@@ -18,7 +18,8 @@ class ReportController extends Controller
         $to = $r->input('to', now()->toDateString());
         $currency = Setting::getValue('currency_symbol', '₱');
 
-        $baseQuery = Sale::whereDate('created_at', '>=', $from)
+        $baseQuery = Sale::completed()
+            ->whereDate('created_at', '>=', $from)
             ->whereDate('created_at', '<=', $to);
 
         if ($r->query('export') === 'csv') {
@@ -48,7 +49,7 @@ class ReportController extends Controller
             'revenue' => (clone $baseQuery)->sum('total'),
             'transactions' => (clone $baseQuery)->count(),
             'avg_order' => (clone $baseQuery)->avg('total') ?? 0,
-            'units_sold' => SaleItem::whereHas('sale', fn ($q) => $q
+            'units_sold' => SaleItem::whereHas('sale', fn ($q) => $q->completed()
                 ->whereDate('created_at', '>=', $from)
                 ->whereDate('created_at', '<=', $to))->sum('quantity'),
         ];
@@ -65,7 +66,7 @@ class ReportController extends Controller
             DB::raw('SUM(quantity) as units'),
             DB::raw('SUM(subtotal) as revenue')
         )
-            ->whereHas('sale', fn ($q) => $q
+            ->whereHas('sale', fn ($q) => $q->completed()
                 ->whereDate('created_at', '>=', $from)
                 ->whereDate('created_at', '<=', $to))
             ->groupBy('product_code', 'product_name')

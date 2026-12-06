@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Sale;
+use App\Models\Setting;
 use App\Models\StockMovement;
 
 class DashboardController extends Controller
@@ -40,13 +42,52 @@ class DashboardController extends Controller
         $recent = StockMovement::with(['product', 'user'])
             ->latest()->latest('id')->limit(8)->get();
 
+        $salesSummary = [
+            'today_revenue' => (float) Sale::completed()->whereDate('created_at', today())->sum('total'),
+            'today_orders'  => Sale::completed()->whereDate('created_at', today())->count(),
+            'month_revenue' => (float) Sale::completed()
+                ->whereYear('created_at', now()->year)
+                ->whereMonth('created_at', now()->month)
+                ->sum('total'),
+        ];
+
+        $recentSales = Sale::with('user')->withCount('items')->latest()->limit(5)->get();
+
         return view('dashboard', [
-            'totals'     => $totals,
-            'restock'    => $restock,
-            'categories' => $categories,
-            'recent'     => $recent,
-            'flow'       => $this->lastSevenDays(),
+            'totals'       => $totals,
+            'restock'      => $restock,
+            'categories'   => $categories,
+            'recent'       => $recent,
+            'flow'         => $this->lastSevenDays(),
+            'salesSummary' => $salesSummary,
+            'recentSales'  => $recentSales,
+            'salesChart'   => $this->lastSevenDaysSales(),
+            'currency'     => Setting::getValue('currency_symbol', '₱'),
         ]);
+    }
+
+    /** Completed POS sales per day for the last 7 days (today included). */
+    private function lastSevenDaysSales(): array
+    {
+        $days = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $d = now()->subDays($i);
+            $days[$d->toDateString()] = ['label' => $d->format('M j'), 'revenue' => 0.0, 'orders' => 0];
+        }
+
+        Sale::completed()
+            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->get(['total', 'created_at'])
+            ->each(function (Sale $s) use (&$days) {
+                $key = $s->created_at->toDateString();
+                if (! isset($days[$key])) {
+                    return;
+                }
+                $days[$key]['revenue'] += (float) $s->total;
+                $days[$key]['orders'] += 1;
+            });
+
+        return array_values($days);
     }
 
     /** Units added and removed per day for the last 7 days (today included). */

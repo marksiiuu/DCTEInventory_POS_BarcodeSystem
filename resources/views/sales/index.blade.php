@@ -35,9 +35,17 @@
 
 <div class="card card-body mb-3">
   <form method="GET" class="row g-2 align-items-end">
-    <div class="col-md-4">
+    <div class="col-md-3">
       <label class="form-label small fw-semibold">Search</label>
-      <input name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Invoice # or customer name">
+      <input name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Invoice # or customer">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All</option>
+        <option value="completed" @selected(request('status') === 'completed')>Completed</option>
+        <option value="voided" @selected(request('status') === 'voided')>Voided</option>
+      </select>
     </div>
     <div class="col-md-2">
       <label class="form-label small fw-semibold">Payment</label>
@@ -52,7 +60,7 @@
       <label class="form-label small fw-semibold">From</label>
       <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm">
     </div>
-    <div class="col-md-2">
+    <div class="col-md-1">
       <label class="form-label small fw-semibold">To</label>
       <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm">
     </div>
@@ -73,6 +81,7 @@
           <th>Customer</th>
           <th>Items</th>
           <th>Payment</th>
+          <th>Status</th>
           <th>Total</th>
           <th>Cashier</th>
           <th class="text-end">Action</th>
@@ -86,7 +95,14 @@
             <td>{{ $sale->customer_name }}</td>
             <td>{{ $sale->items_count }}</td>
             <td><span class="badge text-bg-light border text-uppercase">{{ str_replace('_', ' ', $sale->payment_method) }}</span></td>
-            <td class="fw-bold">{{ $currency }}{{ number_format($sale->total, 2) }}</td>
+            <td>
+              @if($sale->isVoided())
+                <span class="badge bg-danger">VOIDED</span>
+              @else
+                <span class="badge bg-success">Completed</span>
+              @endif
+            </td>
+            <td class="fw-bold {{ $sale->isVoided() ? 'text-decoration-line-through text-muted' : '' }}">{{ $currency }}{{ number_format($sale->total, 2) }}</td>
             <td class="small text-muted">{{ $sale->user?->name ?? 'System' }}</td>
             <td class="text-end">
               <a href="{{ route('sales.show', $sale) }}" class="btn btn-sm btn-outline-primary">

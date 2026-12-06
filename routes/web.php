@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
     Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
     Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
+    Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
 
     // Reports
     Route::get('/reports/sales', [ReportController::class, 'sales'])->name('reports.sales');

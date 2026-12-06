@@ -44,6 +44,45 @@
   </a></div>
 </div>
 
+<!-- POS Sales Summary -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card card-body h-100 text-white" style="background: linear-gradient(135deg, #D82197 0%, #9D2BBD 55%, #64A1E1 100%);">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <small class="opacity-75">Today's POS Revenue</small>
+          <div class="fs-3 fw-bold">{{ $currency }}{{ number_format($salesSummary['today_revenue'], 2) }}</div>
+          <small class="opacity-75">{{ number_format($salesSummary['today_orders']) }} completed {{ Str::plural('sale', $salesSummary['today_orders']) }}</small>
+        </div>
+        <a href="{{ route('pos.index') }}" class="btn btn-sm btn-light fw-semibold">Open POS</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-body h-100">
+      <small class="text-muted">This Month's POS Revenue</small>
+      <div class="fs-3 fw-semibold">{{ $currency }}{{ number_format($salesSummary['month_revenue'], 2) }}</div>
+      <small class="text-muted"><a href="{{ route('reports.sales') }}" class="text-decoration-none">View sales report &rarr;</a></small>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-body h-100">
+      <small class="text-muted mb-2">7-Day POS Revenue</small>
+      @php $salesMax = max(1, ...array_map(fn ($d) => $d['revenue'], $salesChart)); @endphp
+      <div class="d-flex align-items-end gap-2" style="height: 68px;">
+        @foreach($salesChart as $sc)
+          <div class="flex-fill text-center h-100 d-flex flex-column justify-content-end">
+            <div class="rounded-top mx-auto"
+                 style="width: 70%; background: linear-gradient(180deg, #D82197, #64A1E1); height: {{ $sc['revenue'] / $salesMax * 100 }}%; min-height: {{ $sc['revenue'] > 0 ? '4px' : '2px' }}; opacity: {{ $sc['revenue'] > 0 ? '1' : '0.2' }};"
+                 title="{{ $sc['label'] }}: {{ $currency }}{{ number_format($sc['revenue'], 2) }} ({{ $sc['orders'] }} orders)"></div>
+            <div style="font-size: .65rem;" class="text-muted mt-1">{{ $sc['label'] }}</div>
+          </div>
+        @endforeach
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="row g-3 mb-3">
   <div class="col-lg-7">
     <div class="card h-100">
@@ -141,6 +180,40 @@
         </table>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Recent POS Sales</span>
+    <a href="{{ route('sales.index') }}" class="small text-decoration-none">View all</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Invoice #</th><th>Date</th><th>Customer</th><th>Items</th><th>Status</th><th class="text-end">Total</th></tr>
+      </thead>
+      <tbody>
+        @forelse($recentSales as $rs)
+          <tr>
+            <td class="font-monospace small"><a href="{{ route('sales.show', $rs) }}" class="text-decoration-none fw-semibold">{{ $rs->invoice_number }}</a></td>
+            <td class="small text-muted">{{ $rs->created_at->format('M d, h:i A') }}</td>
+            <td>{{ $rs->customer_name }}</td>
+            <td>{{ $rs->items_count }}</td>
+            <td>
+              @if($rs->isVoided())
+                <span class="badge bg-danger">VOIDED</span>
+              @else
+                <span class="badge bg-success">Completed</span>
+              @endif
+            </td>
+            <td class="text-end fw-semibold {{ $rs->isVoided() ? 'text-decoration-line-through text-muted' : '' }}">{{ $currency }}{{ number_format($rs->total, 2) }}</td>
+          </tr>
+        @empty
+          <tr><td colspan="6" class="text-center text-muted py-4">No POS sales yet. <a href="{{ route('pos.index') }}">Open POS</a> to record your first sale.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
   </div>
 </div>
 @endsection

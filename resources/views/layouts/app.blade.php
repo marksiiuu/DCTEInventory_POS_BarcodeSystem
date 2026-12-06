@@ -255,6 +255,7 @@
         <button class="btn btn-light bg-white border rounded-pill px-3 py-1.5 d-inline-flex align-items-center gap-2 dropdown-toggle" data-bs-toggle="dropdown">
           <span class="user-avatar-badge">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
           <span class="fw-medium small text-dark">{{ auth()->user()->name }}</span>
+          <span class="badge rounded-pill text-bg-light border text-muted" style="font-size: .68rem;">{{ auth()->user()->role_label }}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
           <li><a class="dropdown-item" href="{{ route('profile.edit') }}"><i class="bi bi-person me-2"></i>Profile</a></li>

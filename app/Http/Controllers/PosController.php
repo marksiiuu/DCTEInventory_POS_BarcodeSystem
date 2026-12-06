@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductSerial;
 use App\Models\Sale;
@@ -22,9 +23,10 @@ class PosController extends Controller
             ->orderBy('name')
             ->get();
 
+        $categories = Category::orderBy('name')->get(['id', 'name']);
         $settings = Setting::allKeyed();
 
-        return view('pos.index', compact('products', 'settings'));
+        return view('pos.index', compact('products', 'categories', 'settings'));
     }
 
     public function store(Request $r, StockService $stock)

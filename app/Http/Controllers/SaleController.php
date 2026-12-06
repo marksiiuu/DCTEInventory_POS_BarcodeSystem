@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
+use App\Models\ProductSerial;
 use App\Models\Sale;
 use App\Models\Setting;
+use App\Services\StockService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SaleController extends Controller
 {
@@ -16,6 +20,7 @@ class SaleController extends Controller
                 ->where('invoice_number', 'like', "%{$r->q}%")
                 ->orWhere('customer_name', 'like', "%{$r->q}%")))
             ->when($r->filled('payment_method'), fn ($q) => $q->where('payment_method', $r->payment_method))
+            ->when($r->filled('status'), fn ($q) => $q->where('status', $r->status))
             ->when($r->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $r->from))
             ->when($r->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $r->to))
             ->latest()
@@ -23,9 +28,9 @@ class SaleController extends Controller
             ->withQueryString();
 
         $summary = [
-            'today_total' => Sale::whereDate('created_at', today())->sum('total'),
-            'today_count' => Sale::whereDate('created_at', today())->count(),
-            'all_total' => Sale::sum('total'),
+            'today_total' => Sale::completed()->whereDate('created_at', today())->sum('total'),
+            'today_count' => Sale::completed()->whereDate('created_at', today())->count(),
+            'all_total' => Sale::completed()->sum('total'),
         ];
 
         $currency = Setting::getValue('currency_symbol', '₱');
@@ -35,9 +40,59 @@ class SaleController extends Controller
 
     public function show(Sale $sale)
     {
-        $sale->load(['user', 'items']);
+        $sale->load(['user', 'voidedBy', 'items']);
         $settings = Setting::allKeyed();
 
         return view('sales.show', compact('sale', 'settings'));
+    }
+
+    public function void(Request $r, Sale $sale, StockService $stock)
+    {
+        $data = $r->validate([
+            'void_reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        if ($sale->isVoided()) {
+            return redirect()->route('sales.show', $sale)->with('error', 'This sale has already been voided.');
+        }
+
+        DB::transaction(function () use ($sale, $data, $stock) {
+            $locked = Sale::with('items')->lockForUpdate()->findOrFail($sale->id);
+            if ($locked->isVoided()) {
+                return;
+            }
+
+            foreach ($locked->items as $item) {
+                $stock->stockIn(
+                    $item->product_id,
+                    $item->quantity,
+                    "Void/Return {$locked->invoice_number}: {$data['void_reason']}",
+                    auth()->id()
+                );
+
+                if ($item->serial_number) {
+                    ProductSerial::where('product_id', $item->product_id)
+                        ->where('serial_number', $item->serial_number)
+                        ->update(['status' => 'in_stock']);
+                }
+            }
+
+            $locked->update([
+                'status' => 'voided',
+                'void_reason' => $data['void_reason'],
+                'voided_at' => now(),
+                'voided_by' => auth()->id(),
+            ]);
+
+            AuditLog::record(
+                'POS',
+                'void',
+                "Voided {$locked->invoice_number} (" . number_format((float) $locked->total, 2) . ") — {$data['void_reason']}"
+            );
+        });
+
+        return redirect()
+            ->route('sales.show', $sale)
+            ->with('success', "Sale {$sale->invoice_number} voided and stock restored.");
     }
 }

@@ -8,27 +8,50 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
+    public const ROLES = [
+        'Admin' => 'Full system access, settings, users & reports',
+        'Manager' => 'Inventory, POS, void/returns & reports',
+        'Cashier' => 'Point of Sale (POS), barcode scanner & receipts',
+        'Inventory Staff' => 'Products, categories, brands & stock movements',
+    ];
+
     public function index(Request $r)
     {
-        $users = User::query()
+        $this->ensureRolesExist();
+
+        $users = User::with('roles')
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$r->q}%")
                 ->orWhere('email', 'like', "%{$r->q}%")))
+            ->when($r->filled('role'), fn ($q) => $q->role($r->role))
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
 
-        return view('users.index', compact('users'));
+        $counts = [
+            'total' => User::count(),
+            'admins' => User::role('Admin')->count(),
+            'cashiers' => User::role('Cashier')->count(),
+            'inventory' => User::role('Inventory Staff')->count(),
+        ];
+
+        $roles = self::ROLES;
+
+        return view('users.index', compact('users', 'roles', 'counts'));
     }
 
     public function store(Request $r)
     {
+        $this->ensureRolesExist();
+
         $data = $r->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'role' => ['required', Rule::in(array_keys(self::ROLES))],
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
@@ -37,17 +60,21 @@ class UserController extends Controller
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
         ]);
+        $user->syncRoles([$data['role']]);
 
-        AuditLog::record('User Management', 'created', "Created user {$user->name} ({$user->email})");
+        AuditLog::record('User Management', 'created', "Created {$data['role']} account for {$user->name} ({$user->email})");
 
-        return redirect()->route('users.index')->with('success', "User {$user->name} created.");
+        return redirect()->route('users.index')->with('success', "{$data['role']} {$user->name} created.");
     }
 
     public function update(Request $r, User $user)
     {
+        $this->ensureRolesExist();
+
         $data = $r->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => ['required', Rule::in(array_keys(self::ROLES))],
             'password' => ['nullable', 'confirmed', Password::defaults()],
         ]);
 
@@ -57,10 +84,11 @@ class UserController extends Controller
             $user->password = Hash::make($data['password']);
         }
         $user->save();
+        $user->syncRoles([$data['role']]);
 
-        AuditLog::record('User Management', 'updated', "Updated user {$user->name} ({$user->email})");
+        AuditLog::record('User Management', 'updated', "Updated {$user->name} ({$user->email}) — Role: {$data['role']}");
 
-        return redirect()->route('users.index')->with('success', "User {$user->name} updated.");
+        return redirect()->route('users.index')->with('success', "Employee {$user->name} updated ({$data['role']}).");
     }
 
     public function destroy(User $user)
@@ -72,8 +100,20 @@ class UserController extends Controller
         $label = "{$user->name} ({$user->email})";
         $user->delete();
 
-        AuditLog::record('User Management', 'deleted', "Deleted user {$label}");
+        AuditLog::record('User Management', 'deleted', "Deleted employee {$label}");
 
-        return redirect()->route('users.index')->with('success', "User {$label} deleted.");
+        return redirect()->route('users.index')->with('success', "Employee {$label} deleted.");
+    }
+
+    private function ensureRolesExist(): void
+    {
+        foreach (array_keys(self::ROLES) as $roleName) {
+            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+        }
+
+        // Ensure the initial account has Admin if no admins exist yet
+        if (User::role('Admin')->count() === 0 && ($first = User::orderBy('id')->first())) {
+            $first->assignRole('Admin');
+        }
     }
 }

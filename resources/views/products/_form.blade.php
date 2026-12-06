@@ -20,13 +20,13 @@
     <input name="model" value="{{ old('model', $product->model ?? '') }}" class="form-control @error('model') is-invalid @enderror">
     @error('model')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
-  <div class="col-md-4"><label class="form-label">Barcode / Product Code *</label>
-    <input name="barcode" value="{{ old('barcode', $product->barcode ?? '') }}" class="form-control @error('barcode') is-invalid @enderror">
+  <div class="col-md-4"><label class="form-label">Barcode / Product Code * <small class="text-muted">(USB scan ready)</small></label>
+    <input name="barcode" value="{{ old('barcode', $product->barcode ?? '') }}" class="form-control usb-no-submit @error('barcode') is-invalid @enderror" autocomplete="off">
     @error('barcode')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
   @unless($isEdit)
-  <div class="col-md-4"><label class="form-label">Serial Number</label>
-    <input name="serial_number" value="{{ old('serial_number') }}" class="form-control @error('serial_number') is-invalid @enderror" autofocus>
+  <div class="col-md-4"><label class="form-label">Serial Number <small class="text-muted">(USB scan ready)</small></label>
+    <input name="serial_number" value="{{ old('serial_number') }}" class="form-control usb-no-submit @error('serial_number') is-invalid @enderror" autofocus autocomplete="off">
     @error('serial_number')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
   @endunless
 
@@ -54,3 +54,14 @@
   <button class="btn btn-primary">{{ $isEdit ? 'Update Product' : 'Save Product' }}</button>
   <a href="{{ route('products.index') }}" class="btn btn-light">Cancel</a>
 </div>
+@push('scripts')
+<script>
+document.querySelectorAll('.usb-no-submit').forEach(el => {
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+    }
+  });
+});
+</script>
+@endpush

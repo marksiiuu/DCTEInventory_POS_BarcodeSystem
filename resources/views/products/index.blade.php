@@ -2,14 +2,19 @@
 @section('title','Inventory')
 @section('content')
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h4 class="mb-0">Inventory Management</h4>
-  <a href="{{ route('products.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add Product</a>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge rounded-pill text-bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
+      <i class="bi bi-usb-symbol me-1"></i>USB Scanner Ready
+    </span>
+    <a href="{{ route('products.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add Product</a>
+  </div>
 </div>
 
-<form class="card card-body mb-3" method="GET">
+<form id="inventoryFilterForm" class="card card-body mb-3" method="GET">
   <div class="row g-2">
-    <div class="col-md-4"><input name="q" value="{{ request('q') }}" class="form-control" placeholder="Search name, code, barcode, serial..."></div>
+    <div class="col-md-4"><input id="inventorySearchInput" data-usb-scanner="1" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search or scan barcode, code, serial..."></div>
     <div class="col-md-2">
       <select name="category" class="form-select"><option value="">All Categories</option>
         @foreach($categories as $c)<option value="{{ $c->id }}" @selected(request('category')==$c->id)>{{ $c->name }}</option>@endforeach
@@ -95,12 +100,21 @@
 </div>
 
 @push('scripts')
+<script src="{{ asset('js/usb-scanner.js') }}"></script>
 <script>
 document.getElementById('deleteModal').addEventListener('show.bs.modal', e => {
   const b = e.relatedTarget;
   e.target.querySelector('form').action = b.dataset.action;
   document.getElementById('delName').textContent = b.dataset.name;
 });
+
+if (typeof window.initUsbBarcodeScanner === 'function') {
+  window.initUsbBarcodeScanner((code) => {
+    const input = document.getElementById('inventorySearchInput');
+    input.value = code;
+    document.getElementById('inventoryFilterForm').submit();
+  });
+}
 </script>
 @endpush
 @endsection
