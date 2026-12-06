@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>@yield('title', 'DCTE') | DCTE</title>
+  <link rel="icon" type="image/png" href="{{ asset('images/dcte-logo.png') }}">
+  <link rel="shortcut icon" href="{{ asset('images/dcte-logo.png') }}">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <style>
@@ -34,15 +36,15 @@
       text-decoration: none;
     }
     .sidebar-brand-icon {
-      width: 38px;
-      height: 38px;
+      width: 42px;
+      height: 42px;
       border-radius: .75rem;
-      background: var(--dcte-gradient);
+      background: #ffffff;
+      padding: 3px;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fff;
-      box-shadow: 0 6px 16px -4px rgba(216, 33, 151, 0.55);
+      box-shadow: 0 6px 16px -4px rgba(216, 33, 151, 0.45);
       flex-shrink: 0;
     }
     .sidebar-brand-title {
@@ -182,10 +184,7 @@
   <nav id="sidebar" class="sidebar flex-shrink-0">
     <a href="{{ route('dashboard') }}" class="sidebar-brand">
       <div class="sidebar-brand-icon">
-        <svg width="20" height="20" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M7 6.5C7 5.1 8.5 4.2 9.7 4.9L29.5 16.4C30.7 17.1 30.7 18.9 29.5 19.6L9.7 31.1C8.5 31.8 7 30.9 7 29.5V6.5Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
-          <path d="M11.5 12.5L22.5 18L11.5 23.5V12.5Z" fill="currentColor" fill-opacity="0.9"/>
-        </svg>
+        <img src="{{ asset('images/dcte-logo.png') }}" alt="DCTE Logo" style="width: 100%; height: 100%; object-fit: contain;">
       </div>
       <div>
         <div class="sidebar-brand-title">DCTE</div>

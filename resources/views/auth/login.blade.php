@@ -6,6 +6,8 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>Sign In — {{ config('app.name', 'DCTE Inventory') }}</title>
+        <link rel="icon" type="image/png" href="{{ asset('images/dcte-logo.png') }}">
+        <link rel="shortcut icon" href="{{ asset('images/dcte-logo.png') }}">
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -30,12 +32,8 @@
 
                 <!-- Top Brand Mark -->
                 <div class="relative z-10 flex items-center gap-3.5">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md ring-1 ring-white/30 shadow-lg">
-                        <!-- DCTE Prism / Play Mark -->
-                        <svg class="h-7 w-7 text-white" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M7 6.5C7 5.1 8.5 4.2 9.7 4.9L29.5 16.4C30.7 17.1 30.7 18.9 29.5 19.6L9.7 31.1C8.5 31.8 7 30.9 7 29.5V6.5Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
-                            <path d="M11.5 12.5L22.5 18L11.5 23.5V12.5Z" fill="currentColor" fill-opacity="0.9"/>
-                        </svg>
+                    <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-white/40">
+                        <img src="{{ asset('images/dcte-logo.png') }}" alt="DCTE Logo" class="h-full w-full object-contain">
                     </div>
                     <div>
                         <span class="block text-2xl font-extrabold tracking-tight leading-none">DCTE</span>
