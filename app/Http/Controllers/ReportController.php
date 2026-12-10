@@ -90,7 +90,7 @@ class ReportController extends Controller
         if ($r->query('export') === 'csv') {
             return response()->streamDownload(function () use ($products) {
                 $out = fopen('php://output', 'w');
-                fputcsv($out, ['Code', 'Name', 'Category', 'Brand', 'Barcode', 'Qty', 'Threshold', 'Status', 'Cost Price', 'Selling Price', 'Stock Value (Cost)', 'Stock Value (Retail)']);
+                fputcsv($out, ['Code', 'Name', 'Category', 'Brand', 'Barcode', 'Qty', 'Threshold', 'Status', 'Selling Price', 'Stock Value (Retail)']);
                 foreach ($products as $p) {
                     fputcsv($out, [
                         $p->product_code,
@@ -101,9 +101,7 @@ class ReportController extends Controller
                         $p->quantity,
                         $p->low_stock_threshold,
                         $p->stock_status,
-                        $p->purchase_price,
                         $p->selling_price,
-                        $p->quantity * $p->purchase_price,
                         $p->quantity * $p->selling_price,
                     ]);
                 }
@@ -114,7 +112,6 @@ class ReportController extends Controller
         $kpis = [
             'total_skus' => $products->count(),
             'total_units' => $products->sum('quantity'),
-            'cost_value' => $products->sum(fn ($p) => $p->quantity * (float) $p->purchase_price),
             'retail_value' => $products->sum(fn ($p) => $p->quantity * (float) $p->selling_price),
             'low_or_out' => $products->filter(fn ($p) => $p->quantity <= $p->low_stock_threshold)->count(),
         ];
@@ -128,7 +125,11 @@ class ReportController extends Controller
             ];
         });
 
-        $restockAlerts = $products->filter(fn ($p) => $p->quantity <= $p->low_stock_threshold)->sortBy('quantity');
+        $restockAlerts = Product::needsRestock()
+            ->orderBy('quantity')
+            ->orderBy('name')
+            ->paginate(12)
+            ->withQueryString();
 
         return view('reports.inventory', compact('currency', 'products', 'kpis', 'categoryBreakdown', 'restockAlerts'));
     }

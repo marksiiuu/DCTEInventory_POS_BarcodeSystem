@@ -35,10 +35,10 @@ class DashboardTest extends TestCase
 
     public function test_headline_numbers_are_correct(): void
     {
-        $this->makeProduct(['quantity' => 10, 'low_stock_threshold' => 5, 'purchase_price' => 100, 'selling_price' => 150]); // in stock
-        $this->makeProduct(['quantity' => 3,  'low_stock_threshold' => 5, 'purchase_price' => 200, 'selling_price' => 300]); // low
-        $this->makeProduct(['quantity' => 0,  'low_stock_threshold' => 5, 'purchase_price' => 50,  'selling_price' => 80]);  // out
-        $gone = $this->makeProduct(['quantity' => 99, 'purchase_price' => 1000, 'selling_price' => 2000]);
+        $this->makeProduct(['quantity' => 10, 'low_stock_threshold' => 5, 'selling_price' => 150]); // in stock
+        $this->makeProduct(['quantity' => 3,  'low_stock_threshold' => 5, 'selling_price' => 300]); // low
+        $this->makeProduct(['quantity' => 0,  'low_stock_threshold' => 5, 'selling_price' => 80]);  // out
+        $gone = $this->makeProduct(['quantity' => 99, 'selling_price' => 2000]);
         $gone->delete();
 
         $r = $this->actingAs(User::factory()->create())->get('/dashboard');
@@ -50,9 +50,8 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $totals['low']);
         $this->assertSame(1, $totals['out']);
         $this->assertSame(1, $totals['in']);
-        $this->assertEquals(10 * 100 + 3 * 200, $totals['cost_value']);
         $this->assertEquals(10 * 150 + 3 * 300, $totals['retail_value']);
-        $r->assertSee('₱1,600.00')->assertSee('₱2,400.00');
+        $r->assertSee('₱2,400.00');
     }
 
     public function test_restock_list_only_has_products_at_or_below_their_limit_lowest_first(): void

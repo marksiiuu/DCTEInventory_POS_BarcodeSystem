@@ -37,8 +37,8 @@
     <select name="product_id" id="product_id" class="form-select @error('product_id') is-invalid @enderror">
       <option value="">Select a product</option>
       @foreach($products as $p)
-        @php $allBarcodes = $p->barcodes->pluck('barcode')->all() ?: [$p->barcode]; @endphp
-        <option value="{{ $p->id }}" data-qty="{{ $p->quantity }}" data-barcode="{{ $p->barcode }}" data-barcodes='@json($allBarcodes)' data-code="{{ $p->product_code }}" @selected($selectedProduct == $p->id)>{{ $p->product_code }} — {{ $p->name }} ({{ $p->barcode }})</option>
+        @php $allBarcodes = $p->barcodes->pluck('barcode')->all() ?: (filled($p->barcode) ? [$p->barcode] : []); @endphp
+        <option value="{{ $p->id }}" data-qty="{{ $p->quantity }}" data-barcode="{{ $p->barcode }}" data-barcodes='@json($allBarcodes)' data-code="{{ $p->product_code }}" @selected($selectedProduct == $p->id)>{{ $p->product_code }} — {{ $p->name }}{{ filled($p->barcode) ? " ({$p->barcode})" : '' }}</option>
       @endforeach
     </select>
     @error('product_id')<div class="invalid-feedback">{{ $message }}</div>@enderror

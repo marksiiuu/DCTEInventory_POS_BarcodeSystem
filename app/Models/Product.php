@@ -13,7 +13,7 @@ class Product extends Model
 
     protected $fillable = [
         'product_code','name','category_id','brand_id','model','barcode','image_path',
-        'purchase_price','selling_price','quantity','low_stock_threshold','description',
+        'selling_price','quantity','low_stock_threshold','description',
     ];
 
     protected static function booted(): void
@@ -59,6 +59,11 @@ class Product extends Model
     {
         $normalized = BarcodeService::normalizeList($codes);
         if ($normalized === []) {
+            $this->barcodes()->delete();
+            if ($this->barcode !== null) {
+                $this->forceFill(['barcode' => null])->saveQuietly();
+            }
+            $this->unsetRelation('barcodes');
             return;
         }
 

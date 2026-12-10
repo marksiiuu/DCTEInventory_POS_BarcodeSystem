@@ -28,9 +28,9 @@
     <small class="text-muted">across all products</small>
   </div></div>
   <div class="col"><div class="card card-body h-100">
-    <small class="text-muted">Stock value at cost</small>
-    <div class="fs-3 fw-semibold">₱{{ number_format($totals['cost_value'], 2) }}</div>
-    <small class="text-muted">₱{{ number_format($totals['retail_value'], 2) }} at selling price</small>
+    <small class="text-muted">Stock value (retail)</small>
+    <div class="fs-3 fw-semibold">₱{{ number_format($totals['retail_value'], 2) }}</div>
+    <small class="text-muted">at selling price</small>
   </div></div>
   <div class="col"><a href="{{ route('products.index', ['status' => 'low']) }}" class="card card-body h-100 text-decoration-none text-body border-start border-4 border-warning">
     <small class="text-muted">Low stock</small>

@@ -13,7 +13,7 @@ class ProductController extends Controller
 {
     public function index(Request $r)
     {
-        $sortable = ['product_code','name','quantity','purchase_price','selling_price'];
+        $sortable = ['product_code','name','quantity','selling_price'];
         $sort = in_array($r->sort, $sortable) ? $r->sort : 'name';
         $dir  = $r->dir === 'desc' ? 'desc' : 'asc';
 
@@ -52,9 +52,9 @@ class ProductController extends Controller
             'category_id'    => 'required|exists:categories,id',
             'brand_id'       => 'required|exists:brands,id',
             'model'          => 'required|string|max:100',
-            'barcodes'       => 'required|array|min:1',
+            'barcodes'       => 'nullable|array',
             'barcodes.*'     => [
-                'required',
+                'nullable',
                 'string',
                 'max:50',
                 'distinct:ignore_case',
@@ -62,27 +62,23 @@ class ProductController extends Controller
                 Rule::unique('products', 'barcode'),
             ],
             'serial_number'  => 'nullable|string|max:100|unique:product_serials,serial_number',
-            'purchase_price' => 'required|numeric|min:0',
-            'selling_price'  => 'required|numeric|gte:purchase_price',
+            'selling_price'  => 'required|numeric|min:0',
             'quantity'       => 'required|integer|min:0',
             'image'          => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
             'description'    => 'nullable|string',
         ], [
-            'barcodes.required'  => 'Enter at least one barcode (EAN or UPC).',
-            'barcodes.min'       => 'Enter at least one barcode (EAN or UPC).',
             'barcodes.*.distinct' => 'Each barcode on a product must be different.',
             'barcodes.*.unique'  => 'This barcode (:input) is already assigned to another product.',
             'serial_number.unique' => 'This serial number is already registered.',
-            'selling_price.gte'    => 'Selling price must not be lower than purchase price.',
         ]);
 
-        $barcodes = BarcodeService::normalizeList($data['barcodes']);
+        $barcodes = BarcodeService::normalizeList($data['barcodes'] ?? []);
         $imagePath = $r->hasFile('image') ? $r->file('image')->store('products', 'public') : null;
 
         DB::transaction(function () use ($data, $barcodes, $imagePath, $stock) {
             $product = Product::create(Arr::except($data, ['serial_number', 'quantity', 'barcodes', 'image']) + [
                 'product_code' => 'DCTE-' . str_pad((Product::withTrashed()->max('id') ?? 0) + 1, 4, '0', STR_PAD_LEFT),
-                'barcode'      => $barcodes[0],
+                'barcode'      => $barcodes[0] ?? null,
                 'image_path'   => $imagePath,
                 'quantity'     => 0,
             ]);
@@ -227,30 +223,26 @@ class ProductController extends Controller
             'category_id'    => 'required|exists:categories,id',
             'brand_id'       => 'required|exists:brands,id',
             'model'          => 'required|string|max:100',
-            'barcodes'       => 'required|array|min:1',
+            'barcodes'       => 'nullable|array',
             'barcodes.*'     => [
-                'required',
+                'nullable',
                 'string',
                 'max:50',
                 'distinct:ignore_case',
                 Rule::unique('product_barcodes', 'barcode')->ignore($product->id, 'product_id'),
                 Rule::unique('products', 'barcode')->ignore($product->id),
             ],
-            'purchase_price' => 'required|numeric|min:0',
-            'selling_price'  => 'required|numeric|gte:purchase_price',
+            'selling_price'  => 'required|numeric|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
             'image'          => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
             'remove_image'   => 'nullable|boolean',
             'description'    => 'nullable|string',
         ], [
-            'barcodes.required'  => 'Enter at least one barcode (EAN or UPC).',
-            'barcodes.min'       => 'Enter at least one barcode (EAN or UPC).',
             'barcodes.*.distinct' => 'Each barcode on a product must be different.',
             'barcodes.*.unique'  => 'This barcode (:input) is already assigned to another product.',
-            'selling_price.gte'  => 'Selling price must not be lower than purchase price.',
         ]);
 
-        $barcodes = BarcodeService::normalizeList($data['barcodes']);
+        $barcodes = BarcodeService::normalizeList($data['barcodes'] ?? []);
         $oldImage = $product->image_path;
         $newImage = $r->hasFile('image') ? $r->file('image')->store('products', 'public') : null;
         $removeImage = $r->boolean('remove_image');

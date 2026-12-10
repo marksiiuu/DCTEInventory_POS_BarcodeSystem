@@ -101,4 +101,61 @@ class AdminAndUpcWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('value="880609000001"', false);
     }
+
+    public function test_usb_scanner_badge_starts_disconnected_until_connected(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (['/inventory', '/pos'] as $path) {
+            $this->actingAs($user)->get($path)
+                ->assertOk()
+                ->assertSee('data-usb-scanner-badge', false)
+                ->assertSee('USB Scanner Not Connected')
+                ->assertDontSee('USB Scanner Ready');
+        }
+    }
+
+    public function test_product_can_be_created_without_barcode_and_without_purchase_price(): void
+    {
+        $user = User::factory()->create();
+        $category = \App\Models\Category::firstOrCreate(['name' => 'Graphics Card']);
+        $brand = \App\Models\Brand::firstOrCreate(['name' => 'ASUS']);
+
+        $this->actingAs($user)->post('/inventory', [
+            'name' => 'No Barcode GPU',
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'model' => 'RTX-5070',
+            'barcodes' => [''],
+            'selling_price' => 52995,
+            'quantity' => 2,
+        ])->assertRedirect('/inventory')->assertSessionHasNoErrors();
+
+        $product = \App\Models\Product::where('name', 'No Barcode GPU')->firstOrFail();
+        $this->assertNull($product->barcode);
+        $this->assertSame(0, $product->barcodes()->count());
+        $this->assertEquals(52995.0, (float) $product->selling_price);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('products', 'purchase_price'));
+
+        $this->actingAs($user)->get('/inventory')->assertOk()->assertSee('No Barcode GPU');
+        $this->actingAs($user)->get("/inventory/{$product->id}")->assertOk()->assertSee('No barcode assigned');
+    }
+
+    public function test_inventory_report_paginates_restock_alerts(): void
+    {
+        $user = User::factory()->create();
+        for ($i = 1; $i <= 14; $i++) {
+            $this->makeProduct(['name' => sprintf('Low Item %02d', $i), 'quantity' => 1]);
+        }
+
+        $this->actingAs($user)->get('/reports/inventory')
+            ->assertOk()
+            ->assertSee('14 items')
+            ->assertSee('Low Item 01')
+            ->assertDontSee('Low Item 14');
+
+        $this->actingAs($user)->get('/reports/inventory?page=2')
+            ->assertOk()
+            ->assertSee('Low Item 14');
+    }
 }

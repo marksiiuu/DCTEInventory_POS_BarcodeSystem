@@ -18,7 +18,10 @@
     body { background: #f4f6fb; }
     .sidebar {
       width: 264px;
-      min-height: 100vh;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      overflow-y: auto;
       background: linear-gradient(180deg, #0f172a 0%, #131b31 100%);
       border-right: 1px solid rgba(255, 255, 255, 0.06);
       transition: margin .22s ease;

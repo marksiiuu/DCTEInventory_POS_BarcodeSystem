@@ -89,7 +89,6 @@
                 <!-- Bottom Footer -->
                 <div class="relative z-10 hidden lg:flex items-center justify-between text-xs text-white/75">
                     <span>&copy; {{ date('Y') }} DCTE. All rights reserved.</span>
-                    <span class="font-medium text-white/90">Authorized Staff Access</span>
                 </div>
             </div>
 
@@ -144,19 +143,9 @@
 
                             <!-- Password -->
                             <div x-data="{ show: false }">
-                                <div class="flex items-center justify-between">
-                                    <label for="password" class="block text-sm font-semibold text-slate-700">
-                                        {{ __('Password') }}
-                                    </label>
-                                    @if (Route::has('password.request'))
-                                        <a
-                                            href="{{ route('password.request') }}"
-                                            class="text-xs font-semibold text-[#9D2BBD] hover:text-[#D82197] transition"
-                                        >
-                                            {{ __('Forgot password?') }}
-                                        </a>
-                                    @endif
-                                </div>
+                                <label for="password" class="block text-sm font-semibold text-slate-700">
+                                    {{ __('Password') }}
+                                </label>
                                 <div class="relative mt-1.5">
                                     <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -188,6 +177,16 @@
                                     </button>
                                 </div>
                                 <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                                @if (Route::has('password.request'))
+                                    <div class="mt-2 flex justify-end">
+                                        <a
+                                            href="{{ route('password.request') }}"
+                                            class="text-xs font-semibold text-[#9D2BBD] hover:text-[#D82197] transition"
+                                        >
+                                            {{ __('Forgot password?') }}
+                                        </a>
+                                    </div>
+                                @endif
                             </div>
 
                             <!-- Remember Me -->

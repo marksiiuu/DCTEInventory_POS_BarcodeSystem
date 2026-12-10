@@ -48,7 +48,6 @@ class MultiBarcodeTest extends TestCase
             'brand_id' => $brand->id,
             'model' => 'R5-5600',
             'barcodes' => ['036000291452', '4006381333931'],
-            'purchase_price' => 5000,
             'selling_price' => 6500,
             'quantity' => 5,
         ])->assertRedirect('/inventory')->assertSessionHasNoErrors();
@@ -85,7 +84,6 @@ class MultiBarcodeTest extends TestCase
             'brand_id' => $brand->id,
             'model' => 'M1',
             'barcodes' => ['4006381333931'],
-            'purchase_price' => 100,
             'selling_price' => 150,
             'quantity' => 1,
         ])->assertRedirect('/inventory/create')->assertSessionHasErrors('barcodes.0');
@@ -96,7 +94,6 @@ class MultiBarcodeTest extends TestCase
             'brand_id' => $brand->id,
             'model' => 'M2',
             'barcodes' => ['880609000001', '880609000001'],
-            'purchase_price' => 100,
             'selling_price' => 150,
             'quantity' => 1,
         ])->assertRedirect('/inventory/create')->assertSessionHasErrors('barcodes.1');
@@ -113,7 +110,6 @@ class MultiBarcodeTest extends TestCase
             'brand_id' => $product->brand_id,
             'model' => $product->model,
             'barcodes' => ['4006381333931', '036000291452'],
-            'purchase_price' => $product->purchase_price,
             'selling_price' => $product->selling_price,
             'low_stock_threshold' => $product->low_stock_threshold,
         ])->assertRedirect("/inventory/{$product->id}")->assertSessionHasNoErrors();

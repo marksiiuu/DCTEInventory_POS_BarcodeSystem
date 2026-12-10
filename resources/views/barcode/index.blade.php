@@ -37,7 +37,7 @@
 
   <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
     <span class="small text-muted">Quick test:</span>
-    @foreach($recentProducts->take(5) as $rp)
+    @foreach($recentProducts->filter(fn ($rp) => filled($rp->barcode))->take(5) as $rp)
       <a href="{{ route('barcode.index', ['code' => $rp->barcode]) }}" class="badge rounded-pill text-bg-light border text-decoration-none">
         {{ $rp->barcode }} ({{ $rp->product_code }})
       </a>
@@ -110,7 +110,11 @@
                     <span class="badge text-bg-{{ $b->type_badge }}">{{ $b->type_label }}</span>
                   </div>
                 @empty
-                  <div class="fw-bold font-monospace">{{ $product->barcode }}</div>
+                  @if(filled($product->barcode))
+                    <div class="fw-bold font-monospace">{{ $product->barcode }}</div>
+                  @else
+                    <div class="text-muted">—</div>
+                  @endif
                 @endforelse
               </div>
             </div>

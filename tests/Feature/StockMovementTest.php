@@ -188,7 +188,7 @@ class StockMovementTest extends TestCase
         $this->actingAs($this->user)->post('/inventory', [
             'name' => 'New CPU', 'category_id' => $category->id, 'brand_id' => $brand->id,
             'model' => 'X1', 'barcode' => '9990001', 'serial_number' => 'SN-NEW-1',
-            'purchase_price' => 100, 'selling_price' => 150, 'quantity' => 6,
+            'selling_price' => 150, 'quantity' => 6,
         ])->assertRedirect('/inventory');
 
         $product = \App\Models\Product::where('barcode', '9990001')->firstOrFail();

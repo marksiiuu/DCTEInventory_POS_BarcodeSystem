@@ -33,15 +33,19 @@
               @if($b->is_primary)<span class="badge text-bg-dark">Primary</span>@endif
             </div>
           @empty
-            <div class="d-flex align-items-center gap-1">
-              <code>{{ $product->barcode }}</code>
-              <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($product->primary_barcode_type) }}">{{ $product->primary_barcode_label }}</span>
-            </div>
+            @if(filled($product->barcode))
+              <div class="d-flex align-items-center gap-1">
+                <code>{{ $product->barcode }}</code>
+                <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($product->primary_barcode_type) }}">{{ $product->primary_barcode_label }}</span>
+              </div>
+            @else
+              <span class="text-muted">No barcode assigned</span>
+            @endif
           @endforelse
         </div>
       </div>
       <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
-      <div class="col-md-4 mt-3"><small class="text-muted">Price (buy / sell)</small><div>₱{{ number_format($product->purchase_price,2) }} / ₱{{ number_format($product->selling_price,2) }}</div></div>
+      <div class="col-md-4 mt-3"><small class="text-muted">Selling Price</small><div>₱{{ number_format($product->selling_price,2) }}</div></div>
       <div class="col-12 mt-3"><small class="text-muted">Description</small><div>{{ $product->description ?: '—' }}</div></div>
     </div>
   </div>

@@ -16,7 +16,6 @@ class DashboardController extends Controller
         $row = Product::query()->toBase()->selectRaw(
             'COUNT(*) AS products,
              COALESCE(SUM(quantity), 0) AS units,
-             COALESCE(SUM(quantity * purchase_price), 0) AS cost_value,
              COALESCE(SUM(quantity * selling_price), 0) AS retail_value,
              COALESCE(SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END), 0) AS out_count,
              COALESCE(SUM(CASE WHEN quantity > 0 AND quantity <= low_stock_threshold THEN 1 ELSE 0 END), 0) AS low_count'
@@ -25,7 +24,6 @@ class DashboardController extends Controller
         $totals = [
             'products'     => (int) $row->products,
             'units'        => (int) $row->units,
-            'cost_value'   => (float) $row->cost_value,
             'retail_value' => (float) $row->retail_value,
             'out'          => (int) $row->out_count,
             'low'          => (int) $row->low_count,

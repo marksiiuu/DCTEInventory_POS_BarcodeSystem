@@ -42,28 +42,24 @@
     @error('serial_number')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
   @endunless
 
-  <div class="col-md-3"><label class="form-label">Purchase Price *</label>
-    <input type="number" step="0.01" name="purchase_price" value="{{ old('purchase_price', $product->purchase_price ?? '') }}" class="form-control @error('purchase_price') is-invalid @enderror">
-    @error('purchase_price')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
-
-  <div class="col-md-3"><label class="form-label">Selling Price *</label>
+  <div class="col-md-4"><label class="form-label">Selling Price *</label>
     <input type="number" step="0.01" name="selling_price" value="{{ old('selling_price', $product->selling_price ?? '') }}" class="form-control @error('selling_price') is-invalid @enderror">
     @error('selling_price')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
   @unless($isEdit)
-  <div class="col-md-3"><label class="form-label">Initial Quantity *</label>
+  <div class="col-md-4"><label class="form-label">Initial Quantity *</label>
     <input type="number" name="quantity" value="{{ old('quantity', 1) }}" class="form-control @error('quantity') is-invalid @enderror">
     @error('quantity')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
   @else
-  <div class="col-md-3"><label class="form-label">Low Stock Threshold *</label>
+  <div class="col-md-4"><label class="form-label">Low Stock Threshold *</label>
     <input type="number" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" class="form-control @error('low_stock_threshold') is-invalid @enderror"></div>
   @endunless
 
   <div class="col-12">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
       <label class="form-label mb-0">
-        Barcodes (EAN / UPC) *
-        <small class="text-muted">(auto-detects EAN-13, EAN-8, UPC-A, UPC-E · USB scan ready)</small>
+        Barcodes (EAN / UPC)
+        <small class="text-muted">(optional · auto-detects EAN-13, EAN-8, UPC-A, UPC-E · USB scan ready)</small>
       </label>
       <button type="button" id="add-barcode-btn" class="btn btn-sm btn-outline-primary">
         <i class="bi bi-plus-lg me-1"></i>Add Another Barcode

@@ -25,9 +25,7 @@
     <small class="text-muted">Scan barcodes or click products to add to the current transaction</small>
   </div>
   <div class="d-flex align-items-center gap-2">
-    <span class="badge rounded-pill text-bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
-      <i class="bi bi-usb-symbol me-1"></i>USB Scanner Ready
-    </span>
+    @include('components.usb-scanner-badge')
     <a href="{{ route('sales.index') }}" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-receipt me-1"></i> Sales History
     </a>

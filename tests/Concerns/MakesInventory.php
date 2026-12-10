@@ -21,7 +21,6 @@ trait MakesInventory
             'brand_id'            => Brand::firstOrCreate(['name' => 'AMD'])->id,
             'model'               => "Model {$n}",
             'barcode'             => sprintf('47100010%05d', $n),
-            'purchase_price'      => 1000,
             'selling_price'       => 1500,
             'quantity'            => 10,
             'low_stock_threshold' => 5,

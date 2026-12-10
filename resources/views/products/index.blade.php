@@ -5,9 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h4 class="mb-0">Inventory Management</h4>
   <div class="d-flex flex-wrap align-items-center gap-2">
-    <span class="badge rounded-pill text-bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5">
-      <i class="bi bi-usb-symbol me-1"></i>USB Scanner Ready
-    </span>
+    @include('components.usb-scanner-badge')
     <a href="{{ route('categories.index') }}" class="btn btn-outline-secondary">
       <i class="bi bi-tags me-1"></i>Categories
     </a>
@@ -55,7 +53,6 @@
           <th><a href="{{ $sortLink('name') }}" class="text-dark text-decoration-none">Product Name</a></th>
           <th>Category</th><th>Brand</th><th>Model</th><th>Serial No.</th><th>Barcode</th>
           <th><a href="{{ $sortLink('quantity') }}" class="text-dark text-decoration-none">Qty</a></th>
-          <th>Purchase</th>
           <th><a href="{{ $sortLink('selling_price') }}" class="text-dark text-decoration-none">Selling</a></th>
           <th>Status</th><th class="text-end">Actions</th>
         </tr>
@@ -82,14 +79,17 @@
           <td><a href="{{ route('products.show',$p) }}#serials">{{ $p->serials->first()?->serial_number ?? '—' }}
               @if($p->serials->count()>1)<span class="badge bg-secondary">+{{ $p->serials->count()-1 }}</span>@endif</a></td>
           <td>
-            <code>{{ $p->barcode }}</code>
-            <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($p->primary_barcode_type) }}">{{ $p->primary_barcode_label }}</span>
-            @if($p->barcodes->count() > 1)
-              <span class="badge bg-secondary" title="{{ $p->barcodes->pluck('barcode')->implode(', ') }}">+{{ $p->barcodes->count() - 1 }}</span>
+            @if(filled($p->barcode))
+              <code>{{ $p->barcode }}</code>
+              <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($p->primary_barcode_type) }}">{{ $p->primary_barcode_label }}</span>
+              @if($p->barcodes->count() > 1)
+                <span class="badge bg-secondary" title="{{ $p->barcodes->pluck('barcode')->implode(', ') }}">+{{ $p->barcodes->count() - 1 }}</span>
+              @endif
+            @else
+              <span class="text-muted">—</span>
             @endif
           </td>
           <td>{{ $p->quantity }}</td>
-          <td>₱{{ number_format($p->purchase_price,2) }}</td>
           <td>₱{{ number_format($p->selling_price,2) }}</td>
           <td><span class="badge text-bg-{{ $p->status_badge }}">{{ $p->stock_status }}</span></td>
           <td class="text-end text-nowrap">
@@ -104,7 +104,7 @@
           </td>
         </tr>
       @empty
-        <tr><td colspan="12" class="text-center text-muted py-4">No products found.</td></tr>
+        <tr><td colspan="11" class="text-center text-muted py-4">No products found.</td></tr>
       @endforelse
       </tbody>
     </table>

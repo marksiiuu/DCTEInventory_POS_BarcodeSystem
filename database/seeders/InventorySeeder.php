@@ -1,69 +1,226 @@
 <?php
+
 namespace Database\Seeders;
 
-use App\Models\{Brand, Category, Product, ProductSerial, User};
+use App\Models\{Brand, Category, Product, ProductBarcode, ProductSerial, StockMovement, User};
 use App\Services\StockService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\{DB, Storage};
+use Illuminate\Support\Str;
 
 class InventorySeeder extends Seeder
 {
     public function run(StockService $stock): void
     {
+        $path = database_path('seeders/data/dcte-products.json');
+        $items = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         $userId = User::value('id');
 
-        $items = [
-          // name, category, brand, model, barcode, buy, sell, qty, serial
-          ['AMD Ryzen 5 5600','Processor','AMD','Ryzen 5 5600','4710001000011',5200,6500,14,'AMD5600-SN0001'],
-          ['Intel Core i5-12400F','Processor','Intel','i5-12400F','4710001000028',6100,7400,9,'INT12400F-SN0001'],
-          ['ASUS GeForce RTX 4060','Graphics Card','ASUS','DUAL-RTX4060-O8G','4710001000035',19500,22500,4,'ASU4060-SN0001'],
-          ['MSI GeForce RTX 3060','Graphics Card','MSI','RTX 3060 VENTUS 2X 12G','4710001000042',16500,19000,2,'MSI3060-SN0001'],
-          ['Kingston Fury 16GB DDR4','Memory','Kingston','KF432C16BB/16','4710001000059',2100,2700,25,'KNG16D4-SN0001'],
-          ['Corsair Vengeance 32GB DDR5','Memory','Corsair','CMK32GX5M2B5200C40','4710001000066',6800,8200,0,'COR32D5-SN0001'],
-          ['Kingston NV2 1TB SSD','Storage','Kingston','SNV2S/1000G','4710001000073',3400,4200,18,'KNGNV2-SN0001'],
-          ['Samsung 990 EVO 1TB SSD','Storage','Samsung','MZ-V9E1T0BW','4710001000080',5300,6400,3,'SAM990-SN0001'],
-          ['MSI B550M PRO-VDH','Motherboard','MSI','B550M PRO-VDH','4710001000097',5200,6300,7,'MSIB550-SN0001'],
-          ['Corsair CV650 Power Supply','Power Supply','Corsair','CP-9020236-NA','4710001000103',2700,3400,11,'CORCV650-SN0001'],
+        DB::transaction(function () use ($items, $stock, $userId) {
+            if (DB::table('sale_items')->count() === 0) {
+                ProductBarcode::query()->delete();
+                ProductSerial::query()->delete();
+                StockMovement::query()->delete();
+                Product::withTrashed()->forceDelete();
+                Category::query()->delete();
+                Brand::query()->delete();
+            }
+
+            $seededAt = now()->subDays(7);
+
+            foreach ($items as $index => $row) {
+                $specs = is_array($row['specs'] ?? null) ? $row['specs'] : [];
+                $categoryName = $this->resolveCategory($row['cat'] ?? '', $row['label'] ?? '');
+                $brandName = $this->resolveBrand($row['name'] ?? '', $specs);
+                $model = $this->resolveModel($row['name'] ?? '', $specs);
+
+                $relImg = ltrim((string) ($row['img'] ?? ''), '/');
+                $imagePath = ($relImg !== '' && Storage::disk('public')->exists($relImg)) ? $relImg : null;
+
+                $product = Product::create([
+                    'product_code'        => sprintf('DCTE-%04d', $index + 1),
+                    'name'                => trim((string) $row['name']),
+                    'category_id'         => Category::firstOrCreate(['name' => $categoryName])->id,
+                    'brand_id'            => Brand::firstOrCreate(['name' => $brandName])->id,
+                    'model'               => $model,
+                    'barcode'             => null,
+                    'image_path'          => $imagePath,
+                    'selling_price'       => (float) ($row['price'] ?? 0),
+                    'quantity'            => 0,
+                    'low_stock_threshold' => 5,
+                    'description'         => $this->buildDescription($row, $specs),
+                ]);
+
+                $qty = max(0, (int) ($row['stock'] ?? 0));
+                if ($qty > 0) {
+                    $stock->stockIn($product, $qty, 'Initial stock', $userId, $seededAt);
+                }
+            }
+        });
+    }
+
+    private function resolveCategory(string $cat, string $label): string
+    {
+        $catLow = strtolower(trim($cat));
+        $labelLow = strtolower(trim($label));
+
+        if (str_contains($labelLow, 'gaming chair')) {
+            return 'Gaming Chair';
+        }
+        if (str_contains($labelLow, 'fan')) {
+            return 'Cooling & Fans';
+        }
+        if (str_contains($labelLow, 'motherboard')) {
+            return 'Motherboard';
+        }
+        if (str_contains($labelLow, 'router')) {
+            return 'Networking';
+        }
+        if (str_contains($labelLow, 'headset') || str_contains($labelLow, 'speaker') || str_contains($labelLow, 'keyboard') || str_contains($labelLow, 'mouse')) {
+            return 'Peripherals';
+        }
+
+        return match ($catLow) {
+            'gpu'                     => 'Graphics Card',
+            'cpu'                     => 'Processor',
+            'mobo'                    => 'Motherboard',
+            'ram'                     => 'Memory (RAM)',
+            'storage'                 => 'Storage',
+            'psu'                     => 'Power Supply',
+            'cooler'                  => 'Cooling & Fans',
+            'case'                    => 'PC Case',
+            'monitor'                 => 'Monitor',
+            'peripheral', 'peripherals', 'accessory' => 'Peripherals',
+            'electric-standing-table' => 'Standing Desk',
+            'bundle'                  => 'Peripherals & Bundles',
+            default                   => 'Other',
+        };
+    }
+
+    private function resolveBrand(string $name, array $specs): string
+    {
+        $rawSpec = trim((string) (
+            $specs['brand']
+            ?? $specs['Brand']
+            ?? $specs['case_brand']
+            ?? $specs['manufacturer']
+            ?? $specs['branding']
+            ?? ''
+        ));
+
+        $aliases = [
+            'gigabyte aorus' => 'AORUS',
+            'aorus' => 'AORUS',
+            'auros' => 'AORUS',
+            'asus rog' => 'ASUS ROG',
+            'rog' => 'ASUS ROG',
+            'colorful igame' => 'Colorful',
+            'colorful' => 'Colorful',
+            'zotac gaming' => 'ZOTAC',
+            'zota gaming' => 'ZOTAC',
+            'zotac' => 'ZOTAC',
+            'darkflash' => 'darkFlash',
+            '1st player' => '1stPlayer',
+            '1stplayer' => '1stPlayer',
+            'lianli' => 'Lian Li',
+            'lian li' => 'Lian Li',
+            'n-vision' => 'N-Vision',
+            'nvision' => 'N-Vision',
+            't-force' => 'T-Force',
+            't.force' => 'T-Force',
+            'patriot viper' => 'Patriot',
+            'viper' => 'Patriot',
+            'patriot' => 'Patriot',
+            'acer predator' => 'Acer Predator',
+            'predator' => 'Acer Predator',
+            'team elite' => 'Team Elite',
+            'teamgroup' => 'TEAMGROUP',
+            'ttracing' => 'TTRacing',
+            'tr racing' => 'TTRacing',
+            'jungle leopard' => 'Jungle Leopard',
+            'thermal grizzly' => 'Thermal Grizzly',
+            'powercolor' => 'PowerColor',
+            'gigabyte' => 'GIGABYTE',
+            'biostar' => 'BIOSTAR',
+            'arctic' => 'Arctic',
+            'thermalright' => 'Thermalright',
+            'deepcool' => 'DeepCool',
+            'tecware' => 'Tecware',
+            'coolman' => 'Coolman',
+            'keytech' => 'Keytech',
+            'inplay' => 'Inplay',
+            'cougar' => 'Cougar',
+            'esgaming' => 'ESGaming',
+            'supervision' => 'Supervision',
+            'omnia' => 'Omnia',
+            'acer' => 'Acer',
+            'msi' => 'MSI',
+            'asus' => 'ASUS',
+            'xfx' => 'XFX',
+            'sama' => 'SAMA',
+            'ocypus' => 'Ocypus',
+            'cvs' => 'CVS',
+            'faspeed' => 'Faspeed',
+            'redmi' => 'Redmi',
+            'lexar' => 'Lexar',
+            'biwin' => 'Biwin',
+            'pny' => 'PNY',
+            'redragon' => 'Redragon',
+            'tapo' => 'Tapo',
+            'gamdias' => 'Gamdias',
+            'kingston' => 'Kingston',
+            'logitech' => 'Logitech',
+            'xpg' => 'XPG',
+            'viewpoint' => 'Viewpoint',
+            'aoc' => 'AOC',
+            'ryzen' => 'AMD',
+            'amd' => 'AMD',
+            'apacer' => 'Apacer',
+            'simorchip' => 'Simorchip',
+            'edifier' => 'Edifier',
         ];
 
-        // Recent activity so the dashboard has something to show.
-        // item index => [type, units, days ago, reason]. Each product still ends on its qty above.
-        $activity = [
-            0 => [['out', 3, 5, 'Defective'], ['in', 6, 2, 'Purchase / restock']],
-            1 => [['in', 4, 4, 'Trade-in']],
-            2 => [['out', 1, 3, 'Damaged / lost']],
-            4 => [['in', 10, 6, 'Purchase / restock'], ['out', 2, 1, 'Defective']],
-            5 => [['out', 4, 3, 'Defective']],
-            7 => [['out', 2, 2, 'Returned to supplier']],
-            9 => [['in', 5, 1, 'Purchase / restock']],
-        ];
+        $specLow = strtolower($rawSpec);
+        if ($specLow !== '' && isset($aliases[$specLow])) {
+            return $aliases[$specLow];
+        }
 
-        foreach ($items as $i => [$name,$cat,$brand,$model,$barcode,$buy,$sell,$qty,$serial]) {
-            $p = Product::create([
-                'product_code'   => sprintf('DCTE-%04d', $i + 1),
-                'name'           => $name,
-                'category_id'    => Category::firstOrCreate(['name' => $cat])->id,
-                'brand_id'       => Brand::firstOrCreate(['name' => $brand])->id,
-                'model'          => $model,
-                'barcode'        => $barcode,
-                'purchase_price' => $buy,
-                'selling_price'  => $sell,
-                'quantity'       => 0,
-                'description'    => "$name - sample inventory item.",
-            ]);
-            ProductSerial::create(['product_id' => $p->id, 'serial_number' => $serial]);
-
-            // Start from the stock that makes the later movements land on $qty.
-            $moves   = $activity[$i] ?? [];
-            $added   = collect($moves)->where(0, 'in')->sum(1);
-            $removed = collect($moves)->where(0, 'out')->sum(1);
-            $stock->stockIn($p, $qty + $removed - $added, 'Initial stock', $userId, now()->subDays(30));
-
-            foreach ($moves as [$type, $units, $daysAgo, $reason]) {
-                $at = now()->subDays($daysAgo)->setTime(10, 0);
-                $type === 'in'
-                    ? $stock->stockIn($p, $units, $reason, $userId, $at)
-                    : $stock->stockOut($p, $units, $reason, $userId, $at);
+        $haystack = strtolower(trim($name . ' ' . $rawSpec));
+        foreach ($aliases as $needle => $canonical) {
+            if (str_contains($haystack, $needle)) {
+                return $canonical;
             }
         }
+
+        return $rawSpec !== '' ? $rawSpec : 'Generic';
+    }
+
+    private function resolveModel(string $name, array $specs): string
+    {
+        $model = trim((string) ($specs['model'] ?? $specs['Model'] ?? $specs['gpu_model'] ?? ''));
+        if ($model !== '') {
+            return Str::limit($model, 100, '');
+        }
+
+        return Str::limit(trim($name), 100, '');
+    }
+
+    private function buildDescription(array $row, array $specs): string
+    {
+        $parts = [];
+        if (! empty($row['label'])) {
+            $parts[] = trim((string) $row['label']);
+        }
+        if (! empty($row['condition'])) {
+            $parts[] = 'Condition: ' . ucfirst(trim((string) $row['condition']));
+        }
+        foreach ($specs as $k => $v) {
+            if (is_scalar($v) && trim((string) $v) !== '' && count($parts) < 8) {
+                $label = Str::headline((string) $k);
+                $parts[] = "{$label}: " . trim((string) $v);
+            }
+        }
+
+        return implode(' · ', $parts);
     }
 }

@@ -94,7 +94,6 @@ class BarcodeController extends Controller
                 ])->values(),
                 'category' => $product->category?->name,
                 'brand' => $product->brand?->name,
-                'purchase_price' => (float) $product->purchase_price,
                 'selling_price' => (float) $product->selling_price,
                 'quantity' => (int) $product->quantity,
                 'low_stock_threshold' => (int) $product->low_stock_threshold,
