@@ -74,16 +74,18 @@
       </div>
 
       <!-- Category Filter Tabs + In Stock Toggle -->
-      <div class="d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2 mt-3">
-        <div class="pos-cat-tabs flex-grow-1 min-w-0" id="categoryTabs">
+      <div class="d-flex flex-wrap flex-md-nowrap align-items-start justify-content-between gap-2 gap-md-3 mt-3">
+        <div class="pos-cat-tabs" id="categoryTabs">
           <button type="button" class="btn btn-sm btn-dark cat-tab active" data-cat="all">All</button>
           @foreach($categories as $cat)
             <button type="button" class="btn btn-sm btn-outline-secondary cat-tab" data-cat="{{ $cat->id }}">{{ $cat->name }}</button>
           @endforeach
         </div>
-        <div class="form-check form-switch mb-0 flex-shrink-0 ps-md-2 border-md-start">
-          <input class="form-check-input" type="checkbox" role="switch" id="inStockOnly">
-          <label class="form-check-label small fw-medium text-nowrap" for="inStockOnly">In Stock Only</label>
+        <div class="pos-in-stock-wrap">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="inStockOnly" autocomplete="off" @checked($inStockOnly)>
+            <label class="form-check-label small fw-medium text-nowrap" for="inStockOnly">In Stock Only</label>
+          </div>
         </div>
       </div>
     </div>

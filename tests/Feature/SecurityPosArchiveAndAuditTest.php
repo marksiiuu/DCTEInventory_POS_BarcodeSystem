@@ -234,14 +234,20 @@ class SecurityPosArchiveAndAuditTest extends TestCase
             'quantity' => 0,
         ]);
 
-        $this->actingAs($cashier)->getJson('/pos/products?q=SSD+Drive&in_stock=1')
+        $this->actingAs($cashier)->getJson('/pos/products?q=SSD+Drive')
             ->assertOk()
             ->assertJsonPath('total', 1)
             ->assertJsonPath('items.0.name', 'Available SSD Drive');
 
+        $this->actingAs($cashier)->getJson('/pos/products?q=SSD+Drive&in_stock=0')
+            ->assertOk()
+            ->assertJsonPath('total', 2);
+
         $this->actingAs($cashier)->get('/pos')
             ->assertOk()
-            ->assertSee('inStockOnly', false)
+            ->assertSee('id="inStockOnly" autocomplete="off" checked', false)
+            ->assertSee('Available SSD Drive')
+            ->assertDontSee('Sold Out SSD Drive')
             ->assertSee('Davao Main Branch')
             ->assertDontSee('Online');
 

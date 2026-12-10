@@ -21,11 +21,12 @@ class PosController extends Controller
 
     public function index(Request $r)
     {
+        $inStockOnly = $r->has('in_stock') ? $r->boolean('in_stock') : true;
         $products = $this->productQuery($r)->paginate(self::PER_PAGE);
         $categories = Category::orderBy('name')->get(['id', 'name']);
         $settings = Setting::allKeyed();
 
-        return view('pos.index', compact('products', 'categories', 'settings'));
+        return view('pos.index', compact('products', 'categories', 'settings', 'inStockOnly'));
     }
 
     public function products(Request $r)
@@ -203,11 +204,12 @@ class PosController extends Controller
     {
         $term = trim((string) $r->query('q', ''));
         $cat = $r->query('cat');
+        $inStockOnly = $r->has('in_stock') ? $r->boolean('in_stock') : true;
 
         return Product::with(['category', 'brand', 'barcodes', 'serials' => fn ($q) => $q->where('status', 'in_stock')])
             ->search($term !== '' ? $term : null)
             ->when(filled($cat) && $cat !== 'all', fn ($q) => $q->where('category_id', $cat))
-            ->when($r->boolean('in_stock'), fn ($q) => $q->where('quantity', '>', 0))
+            ->when($inStockOnly, fn ($q) => $q->where('quantity', '>', 0))
             ->orderBy('name');
     }
 
