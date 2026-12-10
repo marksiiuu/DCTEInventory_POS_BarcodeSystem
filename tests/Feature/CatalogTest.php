@@ -18,7 +18,7 @@ class CatalogTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = User::factory()->create();
+        $this->user = $this->makeUserWithRole('Inventory Staff');
     }
 
     public function test_guests_are_sent_to_login(): void

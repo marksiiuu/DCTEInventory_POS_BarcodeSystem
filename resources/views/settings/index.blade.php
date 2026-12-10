@@ -2,9 +2,11 @@
 @section('title', 'Settings')
 
 @section('content')
-<div class="mb-3">
-  <h4 class="mb-0 fw-bold">System &amp; Store Settings</h4>
-  <small class="text-muted">Configure store details, POS tax rate, currency, and receipt footer</small>
+<div class="page-header">
+  <div>
+    <h4 class="page-title">System &amp; Store Settings</h4>
+    <span class="page-subtitle">Configure store details, POS tax rate, currency, and receipt footer</span>
+  </div>
 </div>
 
 <div class="card card-body" style="max-width: 760px;">
@@ -53,7 +55,7 @@
     </div>
 
     <div class="col-12 pt-2">
-      <button class="btn text-white fw-semibold px-4" style="background: linear-gradient(135deg, #D82197, #9D2BBD, #64A1E1);">
+      <button type="submit" class="btn btn-dcte px-4">
         <i class="bi bi-check2-circle me-1"></i> Save Settings
       </button>
     </div>

@@ -2,10 +2,10 @@
 @section('title', 'Inventory Reports')
 
 @section('content')
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-header">
   <div>
-    <h4 class="mb-0 fw-bold">Inventory Reports</h4>
-    <small class="text-muted">Stock valuation, category breakdown, and restock alerts</small>
+    <h4 class="page-title">Inventory Reports</h4>
+    <span class="page-subtitle">Stock valuation, category breakdown, and restock alerts</span>
   </div>
   <a href="{{ route('reports.inventory', ['export' => 'csv']) }}" class="btn btn-sm btn-outline-success">
     <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV

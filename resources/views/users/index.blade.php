@@ -12,12 +12,12 @@
   };
 @endphp
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-header">
   <div>
-    <h4 class="mb-0 fw-bold">Employee &amp; User Management</h4>
-    <small class="text-muted">Add and manage Admins, Managers, Cashiers, and Inventory Staff</small>
+    <h4 class="page-title">Employee &amp; User Management</h4>
+    <span class="page-subtitle">Add and manage Admins, Managers, Cashiers, and Inventory Staff</span>
   </div>
-  <button class="btn btn-sm text-white fw-semibold" data-bs-toggle="modal" data-bs-target="#createUserModal" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+  <button type="button" class="btn btn-sm btn-dcte" data-bs-toggle="modal" data-bs-target="#createUserModal">
     <i class="bi bi-person-plus me-1"></i> Add Employee
   </button>
 </div>
@@ -53,12 +53,12 @@
 
 <div class="card card-body mb-3">
   <form method="GET" class="row g-2 align-items-end">
-    <div class="col-md-5">
-      <label class="form-label small fw-semibold">Search</label>
+    <div class="col-12 col-md-5">
+      <label class="form-label small fw-semibold mb-1">Search</label>
       <input name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Search by name or email...">
     </div>
-    <div class="col-md-3">
-      <label class="form-label small fw-semibold">Role</label>
+    <div class="col-6 col-md-4">
+      <label class="form-label small fw-semibold mb-1">Role</label>
       <select name="role" class="form-select form-select-sm">
         <option value="">All Roles</option>
         @foreach(array_keys($roles) as $rName)
@@ -66,8 +66,8 @@
         @endforeach
       </select>
     </div>
-    <div class="col-md-4 d-flex gap-1">
-      <button class="btn btn-sm btn-primary">Filter</button>
+    <div class="col-6 col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-dark flex-grow-1">Filter</button>
       <a href="{{ route('users.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
     </div>
   </form>
@@ -167,7 +167,7 @@
     </table>
   </div>
   @if($users->hasPages())
-    <div class="card-footer bg-white">{{ $users->links() }}</div>
+    <div class="card-footer bg-white">{{ $users->links('pagination::bootstrap-5') }}</div>
   @endif
 </div>
 
@@ -208,7 +208,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-        <button class="btn text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">Create Employee</button>
+        <button type="submit" class="btn btn-dcte">Create Employee</button>
       </div>
     </form>
   </div>

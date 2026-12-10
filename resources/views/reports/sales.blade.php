@@ -2,10 +2,10 @@
 @section('title', 'Sales Reports')
 
 @section('content')
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-header">
   <div>
-    <h4 class="mb-0 fw-bold">Sales Reports</h4>
-    <small class="text-muted">Revenue, transaction volume, and top-selling products</small>
+    <h4 class="page-title">Sales Reports</h4>
+    <span class="page-subtitle">Revenue, transaction volume, and top-selling products</span>
   </div>
   <a href="{{ route('reports.sales', ['from' => $from, 'to' => $to, 'export' => 'csv']) }}" class="btn btn-sm btn-outline-success">
     <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
@@ -14,16 +14,16 @@
 
 <div class="card card-body mb-4">
   <form method="GET" class="row g-2 align-items-end">
-    <div class="col-md-3">
-      <label class="form-label small fw-semibold">From Date</label>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">From Date</label>
       <input type="date" name="from" value="{{ $from }}" class="form-control form-control-sm">
     </div>
-    <div class="col-md-3">
-      <label class="form-label small fw-semibold">To Date</label>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">To Date</label>
       <input type="date" name="to" value="{{ $to }}" class="form-control form-control-sm">
     </div>
-    <div class="col-md-3">
-      <button class="btn btn-sm text-white fw-semibold px-3" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+    <div class="col-12 col-md-3">
+      <button type="submit" class="btn btn-sm btn-dcte px-3">
         Apply Range
       </button>
     </div>

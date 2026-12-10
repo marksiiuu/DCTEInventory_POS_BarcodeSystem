@@ -13,38 +13,66 @@ class AdminAndUpcWorkflowTest extends TestCase
 {
     use RefreshDatabase, MakesInventory;
 
-    public function test_only_admin_can_access_audit_logs_users_and_settings(): void
+    public function test_role_permissions_are_enforced_across_routes(): void
     {
-        Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
-        Role::firstOrCreate(['name' => 'Cashier', 'guard_name' => 'web']);
-
-        $admin = User::factory()->create();
-        $admin->assignRole('Admin');
-
-        $staff = User::factory()->create();
-        $staff->assignRole('Cashier');
-
+        $admin = $this->makeUserWithRole('Admin');
+        $manager = $this->makeUserWithRole('Manager');
+        $cashier = $this->makeUserWithRole('Cashier');
+        $inventoryStaff = $this->makeUserWithRole('Inventory Staff');
         $noRole = User::factory()->create();
 
+        // Admin-only routes
         foreach (['/audit-logs', '/users', '/settings'] as $path) {
             $this->actingAs($admin)->get($path)->assertOk();
-            $this->actingAs($staff)->get($path)->assertForbidden();
+            $this->actingAs($manager)->get($path)->assertForbidden();
+            $this->actingAs($cashier)->get($path)->assertForbidden();
+            $this->actingAs($inventoryStaff)->get($path)->assertForbidden();
             $this->actingAs($noRole)->get($path)->assertForbidden();
         }
 
-        // Non-admin staff can still access operational modules without role restrictions
-        foreach (['/dashboard', '/inventory', '/stock', '/pos', '/sales', '/barcode-scanner'] as $path) {
-            $this->actingAs($staff)->get($path)->assertOk();
-            $this->actingAs($noRole)->get($path)->assertOk();
+        // POS & Sales routes: Admin, Manager, Cashier
+        foreach (['/pos', '/sales'] as $path) {
+            $this->actingAs($admin)->get($path)->assertOk();
+            $this->actingAs($manager)->get($path)->assertOk();
+            $this->actingAs($cashier)->get($path)->assertOk();
+            $this->actingAs($inventoryStaff)->get($path)->assertForbidden();
+            $this->actingAs($noRole)->get($path)->assertForbidden();
         }
 
-        $this->actingAs($staff)->get('/dashboard')->assertDontSee('Audit Logs')->assertDontSee('User Management');
-        $this->actingAs($admin)->get('/dashboard')->assertSee('Audit Logs')->assertSee('User Management');
+        // Inventory & Stock routes: Admin, Manager, Inventory Staff
+        foreach (['/inventory', '/stock', '/reports/inventory'] as $path) {
+            $this->actingAs($admin)->get($path)->assertOk();
+            $this->actingAs($manager)->get($path)->assertOk();
+            $this->actingAs($inventoryStaff)->get($path)->assertOk();
+            $this->actingAs($cashier)->get($path)->assertForbidden();
+            $this->actingAs($noRole)->get($path)->assertForbidden();
+        }
+
+        // Sales Reports: Admin & Manager only
+        $this->actingAs($admin)->get('/reports/sales')->assertOk();
+        $this->actingAs($manager)->get('/reports/sales')->assertOk();
+        $this->actingAs($cashier)->get('/reports/sales')->assertForbidden();
+        $this->actingAs($inventoryStaff)->get('/reports/sales')->assertForbidden();
+
+        // Shared staff routes: Dashboard & Barcode Scanner
+        foreach (['/dashboard', '/barcode-scanner'] as $path) {
+            $this->actingAs($cashier)->get($path)->assertOk();
+            $this->actingAs($inventoryStaff)->get($path)->assertOk();
+            $this->actingAs($noRole)->get($path)->assertForbidden();
+        }
+
+        $this->actingAs($cashier)->get('/dashboard')
+            ->assertDontSee('Audit Logs')
+            ->assertDontSee('User Management')
+            ->assertDontSee('Inventory Management');
+        $this->actingAs($admin)->get('/dashboard')
+            ->assertSee('Audit Logs')
+            ->assertSee('User Management');
     }
 
     public function test_stock_in_can_register_multiple_serial_numbers(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Inventory Staff');
         $product = $this->makeProduct(['quantity' => 5]);
 
         $this->actingAs($user)->post('/stock', [
@@ -62,7 +90,7 @@ class AdminAndUpcWorkflowTest extends TestCase
 
     public function test_stock_in_rejects_duplicate_serial_numbers_and_does_not_change_stock(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Inventory Staff');
         $product = $this->makeProduct(['quantity' => 5]);
         ProductSerial::create(['product_id' => $product->id, 'serial_number' => 'SN-DUP-01']);
 
@@ -79,7 +107,7 @@ class AdminAndUpcWorkflowTest extends TestCase
 
     public function test_serial_number_can_be_added_from_product_details_page(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Inventory Staff');
         $product = $this->makeProduct();
 
         $this->actingAs($user)->post("/inventory/{$product->id}/serials", [
@@ -95,7 +123,7 @@ class AdminAndUpcWorkflowTest extends TestCase
 
     public function test_create_product_prefills_upc_from_query_string(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Inventory Staff');
 
         $this->actingAs($user)->get('/inventory/create?barcode=880609000001')
             ->assertOk()
@@ -104,7 +132,7 @@ class AdminAndUpcWorkflowTest extends TestCase
 
     public function test_usb_scanner_badge_starts_disconnected_until_connected(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
 
         foreach (['/inventory', '/pos'] as $path) {
             $this->actingAs($user)->get($path)
@@ -117,7 +145,7 @@ class AdminAndUpcWorkflowTest extends TestCase
 
     public function test_product_can_be_created_without_barcode_and_without_purchase_price(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Inventory Staff');
         $category = \App\Models\Category::firstOrCreate(['name' => 'Graphics Card']);
         $brand = \App\Models\Brand::firstOrCreate(['name' => 'ASUS']);
 
@@ -143,7 +171,7 @@ class AdminAndUpcWorkflowTest extends TestCase
 
     public function test_inventory_report_paginates_restock_alerts(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Inventory Staff');
         for ($i = 1; $i <= 14; $i++) {
             $this->makeProduct(['name' => sprintf('Low Item %02d', $i), 'quantity' => 1]);
         }

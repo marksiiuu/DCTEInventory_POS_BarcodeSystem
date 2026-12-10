@@ -2,14 +2,16 @@
 @section('title', 'Barcode Scanner')
 
 @section('content')
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="page-header">
   <div>
-    <h4 class="mb-0 fw-bold">Barcode &amp; Serial Scanner</h4>
-    <small class="text-muted">Scan a USB/Bluetooth barcode or enter a product code / serial number</small>
+    <h4 class="page-title">Barcode &amp; Serial Scanner</h4>
+    <span class="page-subtitle">Scan a USB/Bluetooth barcode or enter a product code / serial number</span>
   </div>
-  <a href="{{ route('pos.index') }}" class="btn btn-sm text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD, #64A1E1);">
-    <i class="bi bi-cart3 me-1"></i> Open POS
-  </a>
+  @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Cashier']))
+    <a href="{{ route('pos.index') }}" class="btn btn-sm btn-dcte">
+      <i class="bi bi-cart3 me-1"></i> Open POS
+    </a>
+  @endif
 </div>
 
 <div class="card card-body mb-4">
@@ -29,7 +31,7 @@
       </div>
     </div>
     <div class="col-md-3 d-grid">
-      <button class="btn btn-lg text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+      <button type="submit" class="btn btn-lg btn-dcte">
         <i class="bi bi-search me-1"></i> Look Up
       </button>
     </div>
@@ -53,14 +55,20 @@
       @if($detectedTypeLabel)
         <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($detectedType) }}">{{ $detectedTypeLabel }}</span>
       @endif
-      . Try another barcode or <a href="{{ route('products.create', ['barcode' => $code]) }}" class="alert-link">register a new product</a>.
+      .
+      @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Inventory Staff']))
+        Try another barcode or <a href="{{ route('products.create', ['barcode' => $code]) }}" class="alert-link">register a new product</a>.
+      @else
+        Try another barcode.
+      @endif
     </div>
   </div>
 @endif
 
 @if($product)
+  @php $canManageInventory = auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Inventory Staff']); @endphp
   <div class="row g-4">
-    <div class="col-lg-7">
+    <div class="{{ $canManageInventory ? 'col-lg-7' : 'col-12' }}">
       <div class="card card-body h-100">
         <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
           <div class="d-flex align-items-center gap-3">
@@ -77,9 +85,11 @@
               <div class="text-muted small">{{ $product->product_code }} · {{ $product->category?->name }} · {{ $product->brand?->name }} ({{ $product->model }})</div>
             </div>
           </div>
-          <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">
-            Full Details <i class="bi bi-arrow-right ms-1"></i>
-          </a>
+          @if($canManageInventory)
+            <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">
+              Full Details <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+          @endif
         </div>
 
         @if($code !== '' && $detectedTypeLabel)
@@ -122,7 +132,7 @@
           <div class="col-4">
             <div class="p-3 rounded-3 bg-light">
               <div class="small text-muted">Selling Price</div>
-              <div class="fw-bold fs-5 text-dark">₱{{ number_format($product->selling_price, 2) }}</div>
+              <div class="fw-bold fs-5 text-dark">{{ $currency }}{{ number_format($product->selling_price, 2) }}</div>
             </div>
           </div>
           <div class="col-4">
@@ -165,6 +175,7 @@
       </div>
     </div>
 
+    @if($canManageInventory)
     <div class="col-lg-5">
       <div class="card card-body">
         <h6 class="fw-bold mb-3"><i class="bi bi-lightning-charge me-1 text-warning"></i>Quick Stock Adjustment</h6>
@@ -190,12 +201,13 @@
             <input type="text" name="reason" class="form-control" placeholder="e.g. Delivery restock, damaged unit...">
           </div>
 
-          <button class="btn text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+          <button type="submit" class="btn btn-dcte">
             <i class="bi bi-check2-circle me-1"></i> Apply Stock Update
           </button>
         </form>
       </div>
     </div>
+    @endif
   </div>
 @endif
 @endsection

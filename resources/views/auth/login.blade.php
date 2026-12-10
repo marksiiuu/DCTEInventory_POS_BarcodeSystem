@@ -9,10 +9,6 @@
         <link rel="icon" type="image/png" href="{{ asset('images/dcte-logo.png') }}">
         <link rel="shortcut icon" href="{{ asset('images/dcte-logo.png') }}">
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
-
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
@@ -99,7 +95,7 @@
                         <!-- Header -->
                         <div>
                             <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#D82197]">
-                                Staff Sign In
+                                Sign In
                             </p>
                             <h2 class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
                                 Welcome back

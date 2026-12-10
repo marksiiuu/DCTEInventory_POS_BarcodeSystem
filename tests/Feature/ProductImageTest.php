@@ -20,7 +20,7 @@ class ProductImageTest extends TestCase
     {
         Storage::fake('public');
 
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $category = Category::firstOrCreate(['name' => 'Graphics Card']);
         $brand = Brand::firstOrCreate(['name' => 'ASUS']);
 
@@ -83,7 +83,7 @@ class ProductImageTest extends TestCase
     {
         Storage::fake('public');
 
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $category = Category::firstOrCreate(['name' => 'Processor']);
         $brand = Brand::firstOrCreate(['name' => 'AMD']);
 
@@ -105,7 +105,7 @@ class ProductImageTest extends TestCase
     {
         Storage::fake('public');
 
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $path = UploadedFile::fake()->image('ryzen.png', 200, 200)->store('products', 'public');
         $withPic = $this->makeProduct(['name' => 'Ryzen With Pic', 'image_path' => $path]);
         $withoutPic = $this->makeProduct(['name' => 'Chip No Pic']);

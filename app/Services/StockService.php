@@ -19,9 +19,9 @@ class StockService
     private const PREFIX = ['in' => 'SI', 'out' => 'SO', 'adjustment' => 'SA'];
 
     /** Add units to stock (restock, trade-in, customer return, initial stock). */
-    public function stockIn(Product|int $product, int $quantity, ?string $reason = null, ?int $userId = null, ?Carbon $at = null): StockMovement
+    public function stockIn(Product|int $product, int $quantity, ?string $reason = null, ?int $userId = null, ?Carbon $at = null, bool $allowTrashed = false): StockMovement
     {
-        return $this->record($product, 'in', $quantity, $reason, $userId, $at);
+        return $this->record($product, 'in', $quantity, $reason, $userId, $at, $allowTrashed);
     }
 
     /** Remove units from stock (defective, lost, returned to supplier). Sales will use this too. */
@@ -36,7 +36,7 @@ class StockService
         return $this->record($product, 'adjustment', $countedQuantity, $reason, $userId, $at);
     }
 
-    private function record(Product|int $product, string $type, int $quantity, ?string $reason, ?int $userId, ?Carbon $at): StockMovement
+    private function record(Product|int $product, string $type, int $quantity, ?string $reason, ?int $userId, ?Carbon $at, bool $allowTrashed = false): StockMovement
     {
         if ($quantity < 0) {
             throw new InvalidArgumentException('Quantity cannot be negative.');
@@ -45,9 +45,10 @@ class StockService
         $at ??= now();
         $productId = $product instanceof Product ? $product->getKey() : $product;
 
-        return DB::transaction(function () use ($product, $productId, $type, $quantity, $reason, $userId, $at) {
+        return DB::transaction(function () use ($product, $productId, $type, $quantity, $reason, $userId, $at, $allowTrashed) {
             // Lock the row so two people recording stock at the same time cannot overwrite each other.
-            $locked = Product::whereKey($productId)->lockForUpdate()->firstOrFail();
+            $query = $allowTrashed ? Product::withTrashed() : Product::query();
+            $locked = $query->whereKey($productId)->lockForUpdate()->firstOrFail();
             $before = (int) $locked->quantity;
 
             [$after, $moved] = match ($type) {

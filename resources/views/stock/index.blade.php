@@ -2,38 +2,52 @@
 @section('title','Stock Management')
 @section('content')
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <h4 class="mb-0">Stock Management</h4>
+<div class="page-header">
+  <div>
+    <h4 class="page-title">Stock Management</h4>
+    <span class="page-subtitle">Log incoming deliveries, outgoing removals, and physical inventory counts</span>
+  </div>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{{ route('stock.create', ['type' => 'in']) }}" class="btn btn-success"><i class="bi bi-box-arrow-in-down"></i> Stock in</a>
-    <a href="{{ route('stock.create', ['type' => 'out']) }}" class="btn btn-danger"><i class="bi bi-box-arrow-up"></i> Stock out</a>
-    <a href="{{ route('stock.create', ['type' => 'adjustment']) }}" class="btn btn-outline-dark"><i class="bi bi-clipboard-check"></i> Stock count</a>
+    <a href="{{ route('stock.create', ['type' => 'in']) }}" class="btn btn-sm btn-success"><i class="bi bi-box-arrow-in-down me-1"></i>Stock in</a>
+    <a href="{{ route('stock.create', ['type' => 'out']) }}" class="btn btn-sm btn-danger"><i class="bi bi-box-arrow-up me-1"></i>Stock out</a>
+    <a href="{{ route('stock.create', ['type' => 'adjustment']) }}" class="btn btn-sm btn-outline-dark"><i class="bi bi-clipboard-check me-1"></i>Stock count</a>
   </div>
 </div>
 
 <form action="{{ route('stock.find') }}" method="GET" class="card card-body mb-3">
-  <label class="form-label mb-1">Scan to add stock</label>
+  <label class="form-label small fw-semibold mb-1">Scan to add stock</label>
   <div class="input-group">
-    <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+    <span class="input-group-text bg-white"><i class="bi bi-upc-scan text-primary"></i></span>
     <input name="code" class="form-control" placeholder="Scan a barcode, or type a product ID or serial number, then press Enter" autocomplete="off" autofocus>
-    <button class="btn btn-primary">Find product</button>
+    <button type="submit" class="btn btn-dcte px-3">Find product</button>
   </div>
 </form>
 
 <form method="GET" class="card card-body mb-3">
-  <div class="row g-2">
-    <div class="col-md-4"><input name="q" value="{{ request('q') }}" class="form-control" placeholder="Search product, code, barcode, serial or reference"></div>
-    <div class="col-md-2">
-      <select name="type" class="form-select"><option value="">All types</option>
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search</label>
+      <input name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Product, code, barcode, serial, or ref...">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Movement Type</label>
+      <select name="type" class="form-select form-select-sm"><option value="">All types</option>
         @foreach(\App\Models\StockMovement::TYPE_LABELS as $value => $label)
           <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
         @endforeach
-      </select></div>
-    <div class="col-md-2"><input type="date" name="from" value="{{ request('from') }}" class="form-control" aria-label="From date"></div>
-    <div class="col-md-2"><input type="date" name="to" value="{{ request('to') }}" class="form-control" aria-label="To date"></div>
-    <div class="col-md-2 d-grid d-md-flex gap-2">
-      <button class="btn btn-dark flex-fill">Filter</button>
-      <a href="{{ route('stock.index') }}" class="btn btn-outline-secondary">Reset</a>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">From</label>
+      <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm" aria-label="From date">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">To</label>
+      <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm" aria-label="To date">
+    </div>
+    <div class="col-6 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-dark flex-fill">Filter</button>
+      <a href="{{ route('stock.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
     </div>
   </div>
 </form>

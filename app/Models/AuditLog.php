@@ -11,7 +11,6 @@ class AuditLog extends Model
         'action',
         'module',
         'description',
-        'ip_address',
     ];
 
     public function user()
@@ -26,7 +25,6 @@ class AuditLog extends Model
             'module' => $module,
             'action' => $action,
             'description' => $description,
-            'ip_address' => request()?->ip(),
         ]);
     }
 }

@@ -13,18 +13,37 @@
     box-shadow: 0 0 0 3px rgba(157, 43, 189, 0.14);
     background-color: #fdf7ff;
   }
+  .pos-product-card.pos-scan-flash .card {
+    animation: posPulse .65s ease;
+  }
+  @keyframes posPulse {
+    0% { box-shadow: 0 0 0 0 rgba(216, 33, 151, 0.55); }
+    100% { box-shadow: 0 0 0 10px rgba(216, 33, 151, 0); }
+  }
+  .pos-card-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.35em;
+  }
 </style>
 @endpush
 
 @section('content')
 @php $currency = $settings['currency_symbol'] ?? '₱'; $taxRate = (float) ($settings['tax_rate'] ?? 0); @endphp
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-header">
   <div>
-    <h4 class="mb-0 fw-bold">Point of Sale (POS)</h4>
-    <small class="text-muted">Scan barcodes or click products to add to the current transaction</small>
+    <h4 class="page-title">Point of Sale (POS)</h4>
+    <span class="page-subtitle">Scan barcodes or click products to add to the current transaction</span>
   </div>
-  <div class="d-flex align-items-center gap-2">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="d-none d-xl-inline-flex align-items-center gap-1 text-muted small me-1">
+      <kbd class="bg-light text-dark border">F2</kbd> Scan
+      <kbd class="bg-light text-dark border ms-1">F9</kbd> Checkout
+      <kbd class="bg-light text-dark border ms-1">Esc</kbd> Clear
+    </span>
     @include('components.usb-scanner-badge')
     <a href="{{ route('sales.index') }}" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-receipt me-1"></i> Sales History
@@ -36,29 +55,36 @@
   <!-- Left: Catalog & Barcode Search -->
   <div class="col-lg-7">
     <div class="card card-body mb-3">
-      <div class="row g-2">
-        <div class="col-sm-7">
+      <div class="row g-2 align-items-center">
+        <div class="col-sm-6">
           <div class="input-group">
             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
             <input id="posSearch" type="text" class="form-control" placeholder="Filter products by name, code, or brand...">
           </div>
         </div>
-        <div class="col-sm-5">
+        <div class="col-sm-6">
           <div class="input-group">
             <span class="input-group-text bg-white"><i class="bi bi-upc-scan text-primary"></i></span>
-            <input id="posBarcode" type="text" class="form-control" placeholder="Scan barcode & Enter" autofocus autocomplete="off">
+            <input id="posBarcode" type="text" class="form-control" placeholder="Scan barcode & Enter (F2)" autofocus autocomplete="off">
             <button type="button" id="openCamBtn" class="btn btn-outline-secondary" title="Scan with Camera">
               <i class="bi bi-camera"></i>
             </button>
           </div>
         </div>
       </div>
-      <!-- Category Filter Tabs -->
-      <div class="d-flex flex-wrap gap-1.5 mt-3" id="categoryTabs">
-        <button type="button" class="btn btn-sm btn-dark cat-tab active" data-cat="all">All</button>
-        @foreach($categories as $cat)
-          <button type="button" class="btn btn-sm btn-outline-secondary cat-tab" data-cat="{{ $cat->id }}">{{ $cat->name }}</button>
-        @endforeach
+
+      <!-- Category Filter Tabs + In Stock Toggle -->
+      <div class="d-flex flex-wrap flex-md-nowrap align-items-center justify-content-between gap-2 mt-3">
+        <div class="pos-cat-tabs flex-grow-1 min-w-0" id="categoryTabs">
+          <button type="button" class="btn btn-sm btn-dark cat-tab active" data-cat="all">All</button>
+          @foreach($categories as $cat)
+            <button type="button" class="btn btn-sm btn-outline-secondary cat-tab" data-cat="{{ $cat->id }}">{{ $cat->name }}</button>
+          @endforeach
+        </div>
+        <div class="form-check form-switch mb-0 flex-shrink-0 ps-md-2 border-md-start">
+          <input class="form-check-input" type="checkbox" role="switch" id="inStockOnly">
+          <label class="form-check-label small fw-medium text-nowrap" for="inStockOnly">In Stock Only</label>
+        </div>
       </div>
     </div>
 
@@ -71,7 +97,7 @@
           <div class="card h-100 overflow-hidden {{ $p->quantity <= 0 ? 'opacity-50' : '' }}">
             <div class="pos-card-media position-relative d-flex align-items-center justify-content-center">
               @if($p->image_url)
-                <img src="{{ $p->image_url }}" alt="{{ $p->name }}" class="w-100 h-100 object-fit-contain p-2">
+                <img src="{{ $p->image_url }}" alt="{{ $p->name }}" loading="lazy" class="w-100 h-100 object-fit-contain p-2">
               @else
                 <i class="bi {{ $p->placeholder_icon }} fs-1 text-secondary opacity-50"></i>
               @endif
@@ -83,15 +109,14 @@
             </div>
             <div class="card-body d-flex flex-column justify-content-between p-3">
               <div>
-                <h6 class="fw-bold mb-1 small">{{ $p->name }}</h6>
-                <div class="text-muted" style="font-size:.75rem;">{{ $p->brand?->name }} · {{ $p->category?->name }}</div>
+                <h6 class="fw-bold mb-1 small pos-card-title" title="{{ $p->name }}">{{ $p->name }}</h6>
+                <div class="text-muted text-truncate" style="font-size:.75rem;">{{ $p->brand?->name }} · {{ $p->category?->name }}</div>
               </div>
               <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
                 <span class="fw-bold text-dark">{{ $currency }}{{ number_format($p->selling_price, 2) }}</span>
                 <button
                   type="button"
-                  class="btn btn-sm text-white fw-semibold add-to-cart-btn"
-                  style="background: linear-gradient(135deg, #D82197, #9D2BBD);"
+                  class="btn btn-sm btn-dcte add-to-cart-btn"
                   data-id="{{ $p->id }}"
                   data-code="{{ $p->product_code }}"
                   data-name="{{ $p->name }}"
@@ -110,6 +135,13 @@
           </div>
         </div>
       @endforeach
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3" id="posCatalogFooter">
+      <small class="text-muted" id="posGridStatus">Showing {{ $products->count() }} of {{ $products->total() }} products</small>
+      <button type="button" id="posLoadMoreBtn" class="btn btn-sm btn-outline-primary {{ $products->hasMorePages() ? '' : 'd-none' }}">
+        <i class="bi bi-arrow-down-circle me-1"></i>Load More Products
+      </button>
     </div>
   </div>
 
@@ -193,8 +225,7 @@
       <button
         type="button"
         id="checkoutBtn"
-        class="btn btn-lg w-100 text-white fw-bold"
-        style="background: linear-gradient(135deg, #D82197 0%, #9D2BBD 52%, #64A1E1 100%);"
+        class="btn btn-lg w-100 btn-dcte"
         disabled
       >
         <i class="bi bi-check2-circle me-1"></i> Complete Sale
@@ -218,16 +249,70 @@
     </div>
   </div>
 </div>
+
+<!-- Review & Confirm Sale Modal -->
+<div class="modal fade" id="checkoutConfirmModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-receipt-cutoff me-2 text-primary"></i>Review &amp; Confirm Sale</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 small mb-3 bg-light rounded-3 p-3">
+          <div class="col-6">
+            <span class="text-muted">Customer:</span>
+            <strong id="reviewCustomer">Walk-in Customer</strong>
+          </div>
+          <div class="col-6 text-end">
+            <span class="text-muted">Payment:</span>
+            <strong id="reviewPayment" class="text-uppercase">CASH</strong>
+          </div>
+        </div>
+
+        <h6 class="small fw-bold text-uppercase text-muted mb-2">Items in Order</h6>
+        <div id="reviewItemsList" class="vstack gap-2 mb-3"></div>
+
+        <div class="mb-3">
+          <label for="checkoutNotes" class="form-label small fw-semibold">Order Notes <span class="text-muted">(optional)</span></label>
+          <input id="checkoutNotes" type="text" maxlength="255" class="form-control form-control-sm" placeholder="e.g. Warranty reminder, special instruction...">
+        </div>
+
+        <div class="border rounded-3 p-3 bg-light small">
+          <div class="d-flex justify-content-between mb-1"><span class="text-muted">Subtotal</span><span id="reviewSubtotal" class="fw-semibold"></span></div>
+          <div class="d-flex justify-content-between mb-1"><span class="text-muted">Discount</span><span id="reviewDiscount" class="text-danger"></span></div>
+          <div class="d-flex justify-content-between mb-1"><span class="text-muted">Tax ({{ $taxRate }}%)</span><span id="reviewTax"></span></div>
+          <div class="d-flex justify-content-between border-top pt-2 mt-1 fs-6 fw-bold"><span>Total Due</span><span id="reviewTotal"></span></div>
+          <div class="d-flex justify-content-between mt-1"><span class="text-muted">Amount Paid</span><span id="reviewPaid" class="fw-semibold"></span></div>
+          <div class="d-flex justify-content-between"><span class="text-muted">Change</span><span id="reviewChange" class="fw-bold text-success"></span></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Back / Edit Order</button>
+        <button type="button" id="confirmCheckoutBtn" class="btn btn-dcte px-4">
+          <i class="bi bi-check2-circle me-1"></i> Confirm &amp; Complete Sale
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 @endsection
 
 @push('scripts')
 <script src="{{ asset('js/usb-scanner.js') }}"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+@vite('resources/js/pos-scanner.js')
 <script>
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
   const currency = @json($currency);
   const taxRate = {{ $taxRate }};
+  const productsApiUrl = @json(route('pos.products'));
   const cart = [];
+
+  let activeCat = 'all';
+  let currentPage = {{ $products->currentPage() }};
+  let hasMorePages = @json($products->hasMorePages());
+  let totalProducts = {{ $products->total() }};
+  let searchTimer = null;
 
   const fmt = (n) => currency + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -265,15 +350,32 @@
     document.getElementById('posAlert').classList.add('d-none');
   }
 
-  function addProduct(p) {
+  function addProduct(p, matchedSerial = null) {
     clearError();
     if (p.stock <= 0) return showError(`${p.name} is out of stock.`);
+
     const existing = cart.find(i => i.id === p.id);
     if (existing) {
+      if (matchedSerial && existing.serial_numbers.includes(matchedSerial)) {
+        return showError(`Serial ${matchedSerial} for ${p.name} is already in the cart.`);
+      }
+      if (matchedSerial) {
+        const emptySlot = existing.serial_numbers.findIndex((s, i) => i < existing.quantity && !s);
+        if (emptySlot !== -1) {
+          existing.serial_numbers[emptySlot] = matchedSerial;
+          renderCart();
+          return;
+        }
+      }
       if (existing.quantity + 1 > p.stock) return showError(`Only ${p.stock} unit(s) available for ${p.name}.`);
       existing.quantity += 1;
+      existing.serial_numbers.push(matchedSerial || '');
     } else {
-      cart.push({ ...p, quantity: 1, serial_number: '' });
+      cart.push({
+        ...p,
+        quantity: 1,
+        serial_numbers: [matchedSerial || ''],
+      });
     }
     renderCart();
   }
@@ -295,12 +397,36 @@
     document.getElementById('checkoutBtn').disabled = false;
 
     cart.forEach((item, idx) => {
+      if (!Array.isArray(item.serial_numbers)) item.serial_numbers = [];
+      while (item.serial_numbers.length < item.quantity) item.serial_numbers.push('');
+      if (item.serial_numbers.length > item.quantity) item.serial_numbers.length = item.quantity;
+
       const row = document.createElement('div');
       row.className = 'border rounded-3 p-2 bg-white';
-      const serialOptions = (item.serials || []).map(s => `<option value="${esc(s)}" ${item.serial_number === s ? 'selected' : ''}>${esc(s)}</option>`).join('');
       const thumb = item.image
-        ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-100 h-100 object-fit-contain p-1">`
+        ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" class="w-100 h-100 object-fit-contain p-1">`
         : `<i class="bi ${esc(item.icon || 'bi-box-seam')} fs-5 text-secondary"></i>`;
+
+      let serialSelectorsHtml = '';
+      if (item.serials && item.serials.length) {
+        const selectedSet = new Set(item.serial_numbers.filter(Boolean));
+        const dropdowns = Array.from({ length: item.quantity }, (_, unitIdx) => {
+          const currentVal = item.serial_numbers[unitIdx] || '';
+          const options = item.serials.map(s => {
+            const disabled = selectedSet.has(s) && currentVal !== s ? 'disabled' : '';
+            const selected = currentVal === s ? 'selected' : '';
+            return `<option value="${esc(s)}" ${selected} ${disabled}>${esc(s)}</option>`;
+          }).join('');
+          return `
+            <select class="form-select form-select-sm serial-select" data-idx="${idx}" data-unit="${unitIdx}">
+              <option value="">${item.quantity > 1 ? `Unit ${unitIdx + 1} serial (optional)` : 'Serial (optional)'}</option>
+              ${options}
+            </select>
+          `;
+        }).join('');
+        serialSelectorsHtml = `<div class="vstack gap-1 mt-2">${dropdowns}</div>`;
+      }
+
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
           <div class="d-flex align-items-center gap-2 min-w-0">
@@ -320,14 +446,9 @@
             <input type="text" class="form-control text-center" value="${item.quantity}" readonly>
             <button type="button" class="btn btn-outline-secondary qty-inc" data-idx="${idx}">+</button>
           </div>
-          ${(item.serials && item.serials.length) ? `
-            <select class="form-select form-select-sm serial-select" data-idx="${idx}">
-              <option value="">Serial (optional)</option>
-              ${serialOptions}
-            </select>
-          ` : ''}
           <span class="fw-bold small">${fmt(item.price * item.quantity)}</span>
         </div>
+        ${serialSelectorsHtml}
       `;
       container.appendChild(row);
     });
@@ -335,23 +456,34 @@
     container.querySelectorAll('.remove-btn').forEach(b => b.onclick = () => { cart.splice(b.dataset.idx, 1); renderCart(); });
     container.querySelectorAll('.qty-dec').forEach(b => b.onclick = () => {
       const it = cart[b.dataset.idx];
-      if (it.quantity > 1) it.quantity--; else cart.splice(b.dataset.idx, 1);
+      if (it.quantity > 1) {
+        it.quantity--;
+        it.serial_numbers.pop();
+      } else {
+        cart.splice(b.dataset.idx, 1);
+      }
       renderCart();
     });
     container.querySelectorAll('.qty-inc').forEach(b => b.onclick = () => {
       const it = cart[b.dataset.idx];
-      if (it.quantity + 1 <= it.stock) it.quantity++; else showError(`Max stock (${it.stock}) reached for ${it.name}.`);
+      if (it.quantity + 1 <= it.stock) {
+        it.quantity++;
+        it.serial_numbers.push('');
+      } else {
+        showError(`Max stock (${it.stock}) reached for ${it.name}.`);
+      }
       renderCart();
     });
     container.querySelectorAll('.serial-select').forEach(s => s.onchange = () => {
-      cart[s.dataset.idx].serial_number = s.value;
+      cart[s.dataset.idx].serial_numbers[Number(s.dataset.unit)] = s.value;
+      renderCart();
     });
 
     syncProductCardsWithCart();
     updateTotals();
   }
 
-  function updateTotals() {
+  function computeTotals() {
     const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
     const discount = Math.min(Number(document.getElementById('discountInput').value || 0), subtotal);
     const taxable = Math.max(0, subtotal - discount);
@@ -363,7 +495,11 @@
     }
     const paid = Number(paidInput.value || 0);
     const change = Math.max(0, paid - total);
+    return { subtotal, discount, tax, total, paid, change };
+  }
 
+  function updateTotals() {
+    const { subtotal, discount, tax, total, change } = computeTotals();
     document.getElementById('summarySubtotal').textContent = fmt(subtotal);
     document.getElementById('summaryTax').textContent = fmt(tax);
     document.getElementById('summaryDiscount').textContent = '-' + fmt(discount);
@@ -371,32 +507,103 @@
     document.getElementById('summaryChange').textContent = fmt(change);
   }
 
-  document.querySelectorAll('.add-to-cart-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      addProduct({
-        id: Number(btn.dataset.id),
-        code: btn.dataset.code,
-        name: btn.dataset.name,
-        image: btn.dataset.image || '',
-        icon: btn.dataset.icon || 'bi-box-seam',
-        price: Number(btn.dataset.price),
-        stock: Number(btn.dataset.stock),
-        serials: JSON.parse(btn.dataset.serials || '[]'),
-      });
+  function buildProductCard(p) {
+    const col = document.createElement('div');
+    col.className = 'col pos-product-card';
+    col.dataset.productId = String(p.id);
+    col.dataset.cat = String(p.category_id);
+
+    const mediaHtml = p.image_url
+      ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" class="w-100 h-100 object-fit-contain p-2">`
+      : `<i class="bi ${esc(p.placeholder_icon || 'bi-box-seam')} fs-1 text-secondary opacity-50"></i>`;
+
+    col.innerHTML = `
+      <div class="card h-100 overflow-hidden ${p.quantity <= 0 ? 'opacity-50' : ''}">
+        <div class="pos-card-media position-relative d-flex align-items-center justify-content-center">
+          ${mediaHtml}
+          <span class="badge bg-white text-dark border font-monospace shadow-sm position-absolute top-0 start-0 m-2">${esc(p.product_code)}</span>
+          <span class="badge bg-${esc(p.status_badge)} shadow-sm position-absolute top-0 end-0 m-2">${Number(p.quantity)} left</span>
+          <span class="badge text-bg-success shadow-sm position-absolute bottom-0 start-0 m-2 d-none pos-in-cart-badge">
+            <i class="bi bi-check-circle-fill me-1"></i>In cart: <span class="pos-in-cart-qty">0</span>
+          </span>
+        </div>
+        <div class="card-body d-flex flex-column justify-content-between p-3">
+          <div>
+            <h6 class="fw-bold mb-1 small pos-card-title" title="${esc(p.name)}">${esc(p.name)}</h6>
+            <div class="text-muted text-truncate" style="font-size:.75rem;">${esc(p.brand || '')} · ${esc(p.category || '')}</div>
+          </div>
+          <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
+            <span class="fw-bold text-dark">${fmt(p.selling_price)}</span>
+            <button
+              type="button"
+              class="btn btn-sm btn-dcte add-to-cart-btn"
+              data-id="${p.id}"
+              data-code="${esc(p.product_code)}"
+              data-name="${esc(p.name)}"
+              data-barcode="${esc(p.barcode || '')}"
+              data-image="${esc(p.image_url || '')}"
+              data-icon="${esc(p.placeholder_icon || 'bi-box-seam')}"
+              data-price="${Number(p.selling_price)}"
+              data-stock="${Number(p.quantity)}"
+              data-serials="${esc(JSON.stringify(p.serials || []))}"
+              ${p.quantity <= 0 ? 'disabled' : ''}
+            >
+              <i class="bi bi-plus-lg"></i> Add
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    return col;
+  }
+
+  async function fetchCatalog(page = 1, append = false) {
+    const q = document.getElementById('posSearch').value.trim();
+    const inStock = document.getElementById('inStockOnly').checked ? 1 : 0;
+    const url = `${productsApiUrl}?q=${encodeURIComponent(q)}&cat=${encodeURIComponent(activeCat)}&in_stock=${inStock}&page=${page}`;
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    const grid = document.getElementById('posProductGrid');
+    if (!append) grid.innerHTML = '';
+
+    if (!append && data.items.length === 0) {
+      grid.innerHTML = '<div class="col-12"><div class="card card-body text-center text-muted py-4">No products match your search.</div></div>';
+    } else {
+      data.items.forEach(item => grid.appendChild(buildProductCard(item)));
+    }
+
+    currentPage = data.current_page;
+    hasMorePages = Boolean(data.has_more);
+    totalProducts = Number(data.total || 0);
+
+    const shown = grid.querySelectorAll('.pos-product-card').length;
+    document.getElementById('posGridStatus').textContent = `Showing ${shown} of ${totalProducts} products`;
+    document.getElementById('posLoadMoreBtn').classList.toggle('d-none', !hasMorePages);
+    syncProductCardsWithCart();
+  }
+
+  document.getElementById('posProductGrid').addEventListener('click', (e) => {
+    const btn = e.target.closest('.add-to-cart-btn');
+    if (!btn || btn.disabled) return;
+    addProduct({
+      id: Number(btn.dataset.id),
+      code: btn.dataset.code,
+      name: btn.dataset.name,
+      image: btn.dataset.image || '',
+      icon: btn.dataset.icon || 'bi-box-seam',
+      price: Number(btn.dataset.price),
+      stock: Number(btn.dataset.stock),
+      serials: JSON.parse(btn.dataset.serials || '[]'),
     });
   });
 
-  let activeCat = 'all';
-  function applyFilters() {
-    const q = document.getElementById('posSearch').value.trim().toLowerCase();
-    document.querySelectorAll('.pos-product-card').forEach(card => {
-      const matchSearch = q === '' || card.dataset.search.includes(q);
-      const matchCat = activeCat === 'all' || card.dataset.cat === activeCat;
-      card.classList.toggle('d-none', !(matchSearch && matchCat));
-    });
-  }
+  document.getElementById('posSearch').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => fetchCatalog(1, false), 220);
+  });
 
-  document.getElementById('posSearch').addEventListener('input', applyFilters);
   document.querySelectorAll('.cat-tab').forEach(tab => {
     tab.addEventListener('click', () => {
       activeCat = tab.dataset.cat;
@@ -406,9 +613,25 @@
       });
       tab.classList.remove('btn-outline-secondary');
       tab.classList.add('btn-dark', 'active');
-      applyFilters();
+      fetchCatalog(1, false);
     });
   });
+
+  document.getElementById('inStockOnly').addEventListener('change', () => {
+    fetchCatalog(1, false);
+  });
+
+  document.getElementById('posLoadMoreBtn').addEventListener('click', () => {
+    if (hasMorePages) fetchCatalog(currentPage + 1, true);
+  });
+
+  function flashProductCard(productId) {
+    const card = document.querySelector(`.pos-product-card[data-product-id="${productId}"]`);
+    if (!card) return;
+    card.classList.remove('pos-scan-flash');
+    void card.offsetWidth;
+    card.classList.add('pos-scan-flash');
+  }
 
   document.querySelectorAll('.quick-cash').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -439,7 +662,8 @@
       price: data.product.selling_price,
       stock: data.product.quantity,
       serials: data.product.available_serials || [],
-    });
+    }, data.matched_serial || null);
+    flashProductCard(data.product.id);
     return true;
   }
 
@@ -485,10 +709,94 @@
   document.getElementById('amountPaidInput').addEventListener('input', updateTotals);
   document.getElementById('clearCartBtn').addEventListener('click', () => { cart.length = 0; document.getElementById('amountPaidInput').value = 0; renderCart(); });
 
-  document.getElementById('checkoutBtn').addEventListener('click', async () => {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F2') {
+      e.preventDefault();
+      const barcodeEl = document.getElementById('posBarcode');
+      barcodeEl.focus();
+      barcodeEl.select();
+    } else if (e.key === 'F9') {
+      const checkoutBtn = document.getElementById('checkoutBtn');
+      if (checkoutBtn && !checkoutBtn.disabled && !checkoutModalEl.classList.contains('show')) {
+        e.preventDefault();
+        checkoutBtn.click();
+      }
+    } else if (e.key === 'Escape' && !document.querySelector('.modal.show')) {
+      clearError();
+      const searchEl = document.getElementById('posSearch');
+      if (searchEl.value !== '') {
+        searchEl.value = '';
+        fetchCatalog(1, false);
+      }
+    }
+  });
+
+  const checkoutModalEl = document.getElementById('checkoutConfirmModal');
+  const checkoutModal = new bootstrap.Modal(checkoutModalEl);
+
+  document.getElementById('checkoutBtn').addEventListener('click', () => {
     clearError();
-    const btn = document.getElementById('checkoutBtn');
-    btn.disabled = true;
+    if (cart.length === 0) return;
+
+    const totals = computeTotals();
+    if (totals.paid < totals.total) {
+      return showError(`Amount paid cannot be less than the total due (${fmt(totals.total)}).`);
+    }
+
+    const customer = document.getElementById('customerName').value.trim() || 'Walk-in Customer';
+    const methodSel = document.getElementById('paymentMethod');
+    const methodText = methodSel.options[methodSel.selectedIndex]?.text || methodSel.value;
+
+    document.getElementById('reviewCustomer').textContent = customer;
+    document.getElementById('reviewPayment').textContent = methodText;
+
+    const reviewList = document.getElementById('reviewItemsList');
+    reviewList.innerHTML = '';
+
+    cart.forEach(item => {
+      const chosenSerials = (item.serial_numbers || []).filter(Boolean);
+      const serialLine = chosenSerials.length
+        ? `<div class="text-primary font-monospace" style="font-size:.75rem;">SN: ${chosenSerials.map(esc).join(', ')}</div>`
+        : '';
+      const thumb = item.image
+        ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-100 h-100 object-fit-contain p-1">`
+        : `<i class="bi ${esc(item.icon || 'bi-box-seam')} text-secondary"></i>`;
+
+      const row = document.createElement('div');
+      row.className = 'd-flex justify-content-between align-items-center gap-2 border rounded-3 p-2';
+      row.innerHTML = `
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <div class="border rounded-2 bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width: 40px; height: 40px;">
+            ${thumb}
+          </div>
+          <div class="min-w-0">
+            <div class="fw-semibold small text-truncate">${esc(item.name)}</div>
+            <div class="text-muted" style="font-size:.75rem;">${esc(item.code)} · ${item.quantity} × ${fmt(item.price)}</div>
+            ${serialLine}
+          </div>
+        </div>
+        <div class="fw-bold small text-nowrap">${fmt(item.price * item.quantity)}</div>
+      `;
+      reviewList.appendChild(row);
+    });
+
+    document.getElementById('reviewSubtotal').textContent = fmt(totals.subtotal);
+    document.getElementById('reviewDiscount').textContent = '-' + fmt(totals.discount);
+    document.getElementById('reviewTax').textContent = fmt(totals.tax);
+    document.getElementById('reviewTotal').textContent = fmt(totals.total);
+    document.getElementById('reviewPaid').textContent = fmt(totals.paid);
+    document.getElementById('reviewChange').textContent = fmt(totals.change);
+
+    checkoutModal.show();
+  });
+
+  document.getElementById('confirmCheckoutBtn').addEventListener('click', async () => {
+    clearError();
+    const confirmBtn = document.getElementById('confirmCheckoutBtn');
+    const originalHtml = confirmBtn.innerHTML;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Processing...';
+
     try {
       const res = await fetch(`{{ route('pos.store') }}`, {
         method: 'POST',
@@ -502,26 +810,31 @@
           payment_method: document.getElementById('paymentMethod').value,
           discount: Number(document.getElementById('discountInput').value || 0),
           amount_paid: Number(document.getElementById('amountPaidInput').value || 0),
+          notes: document.getElementById('checkoutNotes').value.trim() || null,
           items: cart.map(i => ({
             product_id: i.id,
             quantity: i.quantity,
-            serial_number: i.serial_number || null,
+            serial_numbers: (i.serial_numbers || []).filter(Boolean),
           })),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
+        checkoutModal.hide();
         const firstErr = data.errors ? Object.values(data.errors).flat()[0] : (data.message || 'Checkout failed.');
         showError(firstErr);
-        btn.disabled = false;
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML = originalHtml;
         return;
       }
       window.location.href = data.redirect;
     } catch (err) {
+      checkoutModal.hide();
       showError('Network error while completing sale.');
-      btn.disabled = false;
+      confirmBtn.disabled = false;
+      confirmBtn.innerHTML = originalHtml;
     }
   });
-})();
+});
 </script>
 @endpush

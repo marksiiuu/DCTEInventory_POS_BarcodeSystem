@@ -5,10 +5,21 @@ namespace Tests\Concerns;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\User;
+use Spatie\Permission\Models\Role;
 
 trait MakesInventory
 {
     private int $productCounter = 0;
+
+    protected function makeUserWithRole(string $role = 'Admin', array $attributes = []): User
+    {
+        Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        $user = User::factory()->create($attributes);
+        $user->assignRole($role);
+
+        return $user;
+    }
 
     protected function makeProduct(array $overrides = []): Product
     {

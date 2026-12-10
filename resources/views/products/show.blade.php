@@ -1,12 +1,24 @@
 @extends('layouts.app')
+@section('title', $product->name)
 @section('content')
-<div class="d-flex justify-content-between mb-3">
-  <h4>{{ $product->name }} <span class="badge text-bg-{{ $product->status_badge }}">{{ $product->stock_status }}</span></h4>
+<div class="page-header">
+  <div>
+    <h4 class="page-title d-flex flex-wrap align-items-center gap-2">
+      <span>{{ $product->name }}</span>
+      <span class="badge text-bg-{{ $product->status_badge }}">{{ $product->stock_status }}</span>
+    </h4>
+    <span class="page-subtitle">{{ $product->product_code }} · {{ $product->category->name }} · {{ $product->brand->name }}</span>
+  </div>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'in']) }}" class="btn btn-success btn-sm">Stock in</a>
-    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'out']) }}" class="btn btn-danger btn-sm">Stock out</a>
-    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'adjustment']) }}" class="btn btn-outline-dark btn-sm">Stock count</a>
-    <a href="{{ route('products.index') }}" class="btn btn-light btn-sm">← Back</a>
+    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'in']) }}" class="btn btn-success btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Stock in</a>
+    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'out']) }}" class="btn btn-danger btn-sm"><i class="bi bi-box-arrow-up me-1"></i>Stock out</a>
+    <a href="{{ route('stock.create', ['product' => $product->id, 'type' => 'adjustment']) }}" class="btn btn-outline-dark btn-sm"><i class="bi bi-clipboard-check me-1"></i>Stock count</a>
+    <a href="{{ route('products.edit', $product) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+    <form method="POST" action="{{ route('products.destroy', $product) }}" class="d-inline" onsubmit="return confirm('Archive this product?');">
+      @csrf @method('DELETE')
+      <button type="submit" class="btn btn-outline-warning btn-sm"><i class="bi bi-archive me-1"></i>Archive</button>
+    </form>
+    <a href="{{ route('products.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
   </div>
 </div>
 
@@ -45,7 +57,7 @@
         </div>
       </div>
       <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
-      <div class="col-md-4 mt-3"><small class="text-muted">Selling Price</small><div>₱{{ number_format($product->selling_price,2) }}</div></div>
+      <div class="col-md-4 mt-3"><small class="text-muted">Selling Price</small><div>{{ $currency }}{{ number_format($product->selling_price,2) }}</div></div>
       <div class="col-12 mt-3"><small class="text-muted">Description</small><div>{{ $product->description ?: '—' }}</div></div>
     </div>
   </div>
@@ -142,9 +154,12 @@
 @push('scripts')
 <script src="{{ asset('js/barcode-detector.js') }}"></script>
 <script>
-  if (location.hash === '#history') new bootstrap.Tab(document.querySelector('[data-bs-target="#history"]')).show();
-  if (location.hash === '#barcodes' || @json($errors->has('barcode'))) {
-    new bootstrap.Tab(document.querySelector('[data-bs-target="#barcodes"]')).show();
+document.addEventListener('DOMContentLoaded', () => {
+  if (location.hash === '#history' && window.bootstrap) {
+    new window.bootstrap.Tab(document.querySelector('[data-bs-target="#history"]')).show();
+  }
+  if ((location.hash === '#barcodes' || @json($errors->has('barcode'))) && window.bootstrap) {
+    new window.bootstrap.Tab(document.querySelector('[data-bs-target="#barcodes"]')).show();
   }
 
   const addBarcodeInput = document.getElementById('add-barcode-input');
@@ -160,6 +175,7 @@
     addBarcodeInput.addEventListener('input', syncBadge);
     syncBadge();
   }
+});
 </script>
 @endpush
 @endsection

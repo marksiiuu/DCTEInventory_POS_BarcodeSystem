@@ -47,12 +47,15 @@
     @error('selling_price')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
   @unless($isEdit)
-  <div class="col-md-4"><label class="form-label">Initial Quantity *</label>
+  <div class="col-md-2"><label class="form-label">Initial Quantity *</label>
     <input type="number" name="quantity" value="{{ old('quantity', 1) }}" class="form-control @error('quantity') is-invalid @enderror">
     @error('quantity')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+  <div class="col-md-2"><label class="form-label">Low Stock Limit</label>
+    <input type="number" min="0" name="low_stock_threshold" value="{{ old('low_stock_threshold', $defaultThreshold ?? 5) }}" class="form-control @error('low_stock_threshold') is-invalid @enderror">
+    @error('low_stock_threshold')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
   @else
   <div class="col-md-4"><label class="form-label">Low Stock Threshold *</label>
-    <input type="number" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" class="form-control @error('low_stock_threshold') is-invalid @enderror"></div>
+    <input type="number" min="0" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" class="form-control @error('low_stock_threshold') is-invalid @enderror"></div>
   @endunless
 
   <div class="col-12">
@@ -128,8 +131,8 @@
     <textarea name="description" rows="3" class="form-control">{{ old('description', $product->description ?? '') }}</textarea></div>
 </div>
 <div class="mt-4 d-flex gap-2">
-  <button class="btn btn-primary">{{ $isEdit ? 'Update Product' : 'Save Product' }}</button>
-  <a href="{{ route('products.index') }}" class="btn btn-light">Cancel</a>
+  <button type="submit" class="btn btn-dcte px-4">{{ $isEdit ? 'Update Product' : 'Save Product' }}</button>
+  <a href="{{ route('products.index') }}" class="btn btn-outline-secondary">Cancel</a>
 </div>
 @push('scripts')
 <script src="{{ asset('js/barcode-detector.js') }}"></script>

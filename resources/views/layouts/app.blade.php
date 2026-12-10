@@ -6,16 +6,8 @@
   <title>@yield('title', 'DCTE') | DCTE</title>
   <link rel="icon" type="image/png" href="{{ asset('images/dcte-logo.png') }}">
   <link rel="shortcut icon" href="{{ asset('images/dcte-logo.png') }}">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  @vite(['resources/css/panel.css', 'resources/js/panel.js'])
   <style>
-    :root {
-      --dcte-pink: #D82197;
-      --dcte-purple: #9D2BBD;
-      --dcte-blue: #64A1E1;
-      --dcte-gradient: linear-gradient(135deg, #D82197 0%, #9D2BBD 52%, #64A1E1 100%);
-    }
-    body { background: #f4f6fb; }
     .sidebar {
       width: 264px;
       height: 100vh;
@@ -24,11 +16,25 @@
       overflow-y: auto;
       background: linear-gradient(180deg, #0f172a 0%, #131b31 100%);
       border-right: 1px solid rgba(255, 255, 255, 0.06);
-      transition: margin .22s ease;
+      transition: margin .22s ease, transform .22s ease;
       display: flex;
       flex-direction: column;
+      z-index: 1040;
     }
     .sidebar.collapsed { margin-left: -264px; }
+    @media (max-width: 991.98px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.mobile-open {
+        transform: translateX(0);
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.35);
+      }
+      .sidebar.collapsed { margin-left: 0; }
+    }
     .sidebar-brand {
       display: flex;
       align-items: center;
@@ -152,6 +158,7 @@
       background: rgba(255, 255, 255, 0.92);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid #e2e8f0;
+      z-index: 1030;
     }
     .topbar-toggle {
       border: 1px solid #e2e8f0;
@@ -167,18 +174,45 @@
       background: rgba(216, 33, 151, 0.04);
     }
     .user-avatar-badge {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
       border-radius: 999px;
       background: var(--dcte-gradient);
       color: #fff;
       font-size: .78rem;
       font-weight: 700;
+      line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
     }
-    .card{border:0;border-radius:.75rem;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+    .user-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .55rem;
+      padding: .25rem .75rem .25rem .3rem;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      color: #0f172a;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .user-menu-btn:hover,
+    .user-menu-btn[aria-expanded="true"] {
+      border-color: rgba(157, 43, 189, 0.45);
+      box-shadow: 0 2px 8px rgba(157, 43, 189, 0.12);
+    }
+    .user-menu-btn::after { display: none !important; }
+    .user-role-pill {
+      font-size: .68rem;
+      font-weight: 600;
+      padding: .2rem .55rem;
+      border-radius: 999px;
+      background: rgba(157, 43, 189, 0.08);
+      color: #7e22ce;
+      line-height: 1.1;
+    }
   </style>
   @stack('styles')
 </head>
@@ -200,33 +234,48 @@
       <i class="bi bi-speedometer2"></i><span>Dashboard</span>
     </a>
 
-    <div class="sidebar-section">Inventory</div>
-    <a href="{{ route('products.index') }}" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit', 'categories.*', 'brands.*') ? 'active' : '' }}">
-      <i class="bi bi-box-seam"></i><span>Inventory Management</span>
-    </a>
-    <a href="{{ route('products.create') }}" class="nav-item-link {{ request()->routeIs('products.create') ? 'active' : '' }}">
-      <i class="bi bi-plus-square"></i><span>Product Registration</span>
-    </a>
-    <a href="{{ route('barcode.index') }}" class="nav-item-link {{ request()->routeIs('barcode.*') ? 'active' : '' }}">
-      <i class="bi bi-upc-scan"></i><span>Barcode Scanner</span>
-    </a>
-    <a href="{{ route('stock.index') }}" class="nav-item-link {{ request()->routeIs('stock.*') ? 'active' : '' }}">
-      <i class="bi bi-arrow-left-right"></i><span>Stock Management</span>
-    </a>
+    @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Inventory Staff']))
+      <div class="sidebar-section">Inventory</div>
+      <a href="{{ route('products.index') }}" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit', 'categories.*', 'brands.*') ? 'active' : '' }}">
+        <i class="bi bi-box-seam"></i><span>Inventory Management</span>
+      </a>
+      <a href="{{ route('products.create') }}" class="nav-item-link {{ request()->routeIs('products.create') ? 'active' : '' }}">
+        <i class="bi bi-plus-square"></i><span>Product Registration</span>
+      </a>
+      <a href="{{ route('barcode.index') }}" class="nav-item-link {{ request()->routeIs('barcode.*') ? 'active' : '' }}">
+        <i class="bi bi-upc-scan"></i><span>Barcode Scanner</span>
+      </a>
+      <a href="{{ route('stock.index') }}" class="nav-item-link {{ request()->routeIs('stock.*') ? 'active' : '' }}">
+        <i class="bi bi-arrow-left-right"></i><span>Stock Management</span>
+      </a>
+    @else
+      <div class="sidebar-section">Scanner</div>
+      <a href="{{ route('barcode.index') }}" class="nav-item-link {{ request()->routeIs('barcode.*') ? 'active' : '' }}">
+        <i class="bi bi-upc-scan"></i><span>Barcode Scanner</span>
+      </a>
+    @endif
 
-    <div class="sidebar-section">Sales &amp; Reports</div>
-    <a href="{{ route('pos.index') }}" class="nav-item-link {{ request()->routeIs('pos.*') ? 'active' : '' }}">
-      <i class="bi bi-cart3"></i><span>Point of Sale (POS)</span>
-    </a>
-    <a href="{{ route('sales.index') }}" class="nav-item-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
-      <i class="bi bi-receipt"></i><span>Sales Transactions</span>
-    </a>
-    <a href="{{ route('reports.sales') }}" class="nav-item-link {{ request()->routeIs('reports.sales') ? 'active' : '' }}">
-      <i class="bi bi-graph-up"></i><span>Sales Reports</span>
-    </a>
-    <a href="{{ route('reports.inventory') }}" class="nav-item-link {{ request()->routeIs('reports.inventory') ? 'active' : '' }}">
-      <i class="bi bi-clipboard-data"></i><span>Inventory Reports</span>
-    </a>
+    @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Cashier', 'Inventory Staff']))
+      <div class="sidebar-section">Sales &amp; Reports</div>
+      @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Cashier']))
+        <a href="{{ route('pos.index') }}" class="nav-item-link {{ request()->routeIs('pos.*') ? 'active' : '' }}">
+          <i class="bi bi-cart3"></i><span>Point of Sale (POS)</span>
+        </a>
+        <a href="{{ route('sales.index') }}" class="nav-item-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
+          <i class="bi bi-receipt"></i><span>Sales Transactions</span>
+        </a>
+      @endif
+      @if(auth()->user()?->hasAnyRole(['Admin', 'Manager']))
+        <a href="{{ route('reports.sales') }}" class="nav-item-link {{ request()->routeIs('reports.sales') ? 'active' : '' }}">
+          <i class="bi bi-graph-up"></i><span>Sales Reports</span>
+        </a>
+      @endif
+      @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Inventory Staff']))
+        <a href="{{ route('reports.inventory') }}" class="nav-item-link {{ request()->routeIs('reports.inventory') ? 'active' : '' }}">
+          <i class="bi bi-clipboard-data"></i><span>Inventory Reports</span>
+        </a>
+      @endif
+    @endif
 
     @if(auth()->user()?->hasRole('Admin'))
       <div class="sidebar-section">Administration</div>
@@ -241,47 +290,75 @@
       </a>
     @endif
 
-    <div class="sidebar-footer d-flex align-items-center justify-content-between">
-      <span>DCTE System</span>
-      <span class="badge rounded-pill" style="background: rgba(216,33,151,.18); color: #f472b6;">Online</span>
+    @php
+      $activeBranch = \App\Models\Setting::getValue('branch_name') ?: \App\Models\Setting::getValue('company_name', 'DCTE System');
+    @endphp
+    <div class="sidebar-footer d-flex align-items-center gap-2">
+      <i class="bi bi-shop text-secondary"></i>
+      <span class="text-truncate" title="{{ $activeBranch }}">{{ $activeBranch }}</span>
     </div>
   </nav>
 
   <div class="flex-grow-1" style="min-width:0">
     <header class="topbar px-4 py-2 d-flex justify-content-between align-items-center sticky-top">
-      <button class="topbar-toggle" onclick="document.getElementById('sidebar').classList.toggle('collapsed')" aria-label="Toggle navigation">
+      <button type="button" class="topbar-toggle" onclick="(function(sb){ window.innerWidth < 992 ? sb.classList.toggle('mobile-open') : sb.classList.toggle('collapsed'); })(document.getElementById('sidebar'))" aria-label="Toggle navigation">
         <i class="bi bi-list fs-5"></i>
       </button>
       <div class="dropdown">
-        <button class="btn btn-light bg-white border rounded-pill px-3 py-1.5 d-inline-flex align-items-center gap-2 dropdown-toggle" data-bs-toggle="dropdown">
-          <span class="user-avatar-badge">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-          <span class="fw-medium small text-dark">{{ auth()->user()->name }}</span>
-          <span class="badge rounded-pill text-bg-light border text-muted" style="font-size: .68rem;">{{ auth()->user()->role_label }}</span>
+        <button type="button" class="user-menu-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+          <span class="user-avatar-badge">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+          <span class="fw-semibold small text-dark">{{ auth()->user()->name }}</span>
+          <span class="user-role-pill">{{ auth()->user()->role_label }}</span>
+          <i class="bi bi-chevron-down text-muted" style="font-size: .72rem;"></i>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
-          <li><a class="dropdown-item" href="{{ route('profile.edit') }}"><i class="bi bi-person me-2"></i>Profile</a></li>
-          <li><hr class="dropdown-divider"></li>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 mt-2" style="min-width: 210px;">
+          <li class="px-3 py-2 border-bottom">
+            <div class="fw-semibold small text-dark">{{ auth()->user()->name }}</div>
+            <div class="text-muted" style="font-size: .74rem;">{{ auth()->user()->email }}</div>
+          </li>
+          <li><a class="dropdown-item py-2 small" href="{{ route('profile.edit') }}"><i class="bi bi-person me-2"></i>Profile</a></li>
+          <li><hr class="dropdown-divider my-1"></li>
           <li>
             <form method="POST" action="{{ route('logout') }}">
               @csrf
-              <button class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
+              <button type="submit" class="dropdown-item py-2 small text-danger"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
             </form>
           </li>
         </ul>
       </div>
     </header>
-    <main class="p-4">
-      @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show">{{ session('success') }}<button class="btn-close" data-bs-dismiss="alert"></button></div>
-      @endif
-      @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show">{{ session('error') }}<button class="btn-close" data-bs-dismiss="alert"></button></div>
-      @endif
+    <main class="p-3 p-md-4">
       @yield('content')
     </main>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+@if(session('success') || session('error'))
+  <div id="dcteToastContainer" class="toast-container toast-container-dcte position-fixed bottom-0 end-0 p-3">
+    @if(session('success'))
+      <div class="toast align-items-center text-bg-success border-0 shadow" role="status" aria-live="polite" aria-atomic="true" data-bs-delay="4500">
+        <div class="d-flex">
+          <div class="toast-body d-flex align-items-center gap-2">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>{{ session('success') }}</span>
+          </div>
+          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+      </div>
+    @endif
+    @if(session('error'))
+      <div class="toast align-items-center text-bg-danger border-0 shadow" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="6000">
+        <div class="d-flex">
+          <div class="toast-body d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>{{ session('error') }}</span>
+          </div>
+          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+      </div>
+    @endif
+  </div>
+@endif
 @stack('scripts')
 </body>
 </html>

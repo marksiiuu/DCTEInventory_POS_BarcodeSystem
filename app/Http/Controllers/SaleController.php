@@ -67,7 +67,9 @@ class SaleController extends Controller
                     $item->product_id,
                     $item->quantity,
                     "Void/Return {$locked->invoice_number}: {$data['void_reason']}",
-                    auth()->id()
+                    auth()->id(),
+                    null,
+                    true
                 );
 
                 if ($item->serial_number) {

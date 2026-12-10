@@ -26,7 +26,7 @@ class DashboardTest extends TestCase
 
     public function test_empty_store_shows_helpful_empty_states(): void
     {
-        $this->actingAs(User::factory()->create())->get('/dashboard')
+        $this->actingAs($this->makeUserWithRole('Admin'))->get('/dashboard')
             ->assertOk()
             ->assertSee('Every product is above its low-stock limit.')
             ->assertSee('No stock movements yet')
@@ -41,7 +41,7 @@ class DashboardTest extends TestCase
         $gone = $this->makeProduct(['quantity' => 99, 'selling_price' => 2000]);
         $gone->delete();
 
-        $r = $this->actingAs(User::factory()->create())->get('/dashboard');
+        $r = $this->actingAs($this->makeUserWithRole('Admin'))->get('/dashboard');
 
         $r->assertOk();
         $totals = $r->viewData('totals');
@@ -61,7 +61,7 @@ class DashboardTest extends TestCase
         $this->makeProduct(['name' => 'Empty Item', 'quantity' => 0]);
         $this->makeProduct(['name' => 'Edge Item', 'quantity' => 5]); // exactly at the limit counts as low
 
-        $r = $this->actingAs(User::factory()->create())->get('/dashboard');
+        $r = $this->actingAs($this->makeUserWithRole('Admin'))->get('/dashboard');
 
         $r->assertSeeInOrder(['Empty Item', 'Low Item', 'Edge Item'])->assertDontSee('Plenty Item');
     }
@@ -75,7 +75,7 @@ class DashboardTest extends TestCase
         $this->makeProduct(['category_id' => $cpu->id, 'brand_id' => $brand->id, 'quantity' => 6]);
         $this->makeProduct(['category_id' => $ram->id, 'brand_id' => $brand->id, 'quantity' => 2]);
 
-        $cats = $this->actingAs(User::factory()->create())->get('/dashboard')->viewData('categories');
+        $cats = $this->actingAs($this->makeUserWithRole('Admin'))->get('/dashboard')->viewData('categories');
 
         $this->assertSame(['Processor' => 10, 'Memory' => 2], $cats->pluck('units', 'name')->map(fn ($u) => (int) $u)->all());
     }
@@ -91,7 +91,7 @@ class DashboardTest extends TestCase
         $s->adjust($p, 10, 'Monthly stock count');                        // today: 19 -> 10, so -9
         $s->stockIn($p, 100, 'Trade-in', null, now()->subDays(10));       // outside the window
 
-        $flow = $this->actingAs(User::factory()->create())->get('/dashboard')->viewData('flow');
+        $flow = $this->actingAs($this->makeUserWithRole('Admin'))->get('/dashboard')->viewData('flow');
 
         $this->assertCount(7, $flow);
         $today = end($flow);
@@ -102,7 +102,7 @@ class DashboardTest extends TestCase
 
     public function test_recent_movements_show_who_did_what(): void
     {
-        $user = User::factory()->create(['name' => 'Aling Rosa']);
+        $user = $this->makeUserWithRole('Admin', ['name' => 'Aling Rosa']);
         $p = $this->makeProduct(['name' => 'Moved Item']);
         app(StockService::class)->stockIn($p, 3, 'Trade-in', $user->id);
 

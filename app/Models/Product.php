@@ -46,9 +46,10 @@ class Product extends Model
 
     public function category() { return $this->belongsTo(Category::class); }
     public function brand()    { return $this->belongsTo(Brand::class); }
-    public function barcodes() { return $this->hasMany(ProductBarcode::class)->orderByDesc('is_primary')->orderBy('id'); }
-    public function serials()  { return $this->hasMany(ProductSerial::class); }
-    public function movements(){ return $this->hasMany(StockMovement::class)->latest()->latest('id'); }
+    public function barcodes()  { return $this->hasMany(ProductBarcode::class)->orderByDesc('is_primary')->orderBy('id'); }
+    public function serials()   { return $this->hasMany(ProductSerial::class); }
+    public function movements() { return $this->hasMany(StockMovement::class)->latest()->latest('id'); }
+    public function saleItems() { return $this->hasMany(SaleItem::class); }
 
     /**
      * Sync all barcodes for this product and keep products.barcode synced to the primary barcode.
@@ -215,6 +216,7 @@ class Product extends Model
             ->orWhere('product_code', 'like', "%$term%")
             ->orWhere('barcode', 'like', "%$term%")
             ->orWhere('model', 'like', "%$term%")
+            ->orWhereHas('brand', fn ($br) => $br->where('name', 'like', "%$term%"))
             ->orWhereHas('barcodes', fn ($b) => $b->where('barcode', 'like', "%$term%"))
             ->orWhereHas('serials', fn ($s) => $s->where('serial_number', 'like', "%$term%"))
         ) : $q;

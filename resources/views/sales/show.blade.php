@@ -20,12 +20,12 @@
   </a>
   <div class="d-flex gap-2">
     <a href="{{ route('pos.index') }}" class="btn btn-sm btn-outline-primary">New Sale</a>
-    @if(!$sale->isVoided())
+    @if(!$sale->isVoided() && auth()->user()?->hasAnyRole(['Admin', 'Manager']))
       <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#voidSaleModal">
         <i class="bi bi-arrow-counterclockwise me-1"></i> Void / Return
       </button>
     @endif
-    <button onclick="window.print()" class="btn btn-sm text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+    <button type="button" onclick="window.print()" class="btn btn-sm btn-dcte">
       <i class="bi bi-printer me-1"></i> Print Receipt
     </button>
   </div>
@@ -128,7 +128,7 @@
   </div>
 </div>
 
-@if(!$sale->isVoided())
+@if(!$sale->isVoided() && auth()->user()?->hasAnyRole(['Admin', 'Manager']))
   <div class="modal fade no-print" id="voidSaleModal" tabindex="-1">
     <div class="modal-dialog">
       <form method="POST" action="{{ route('sales.void', $sale) }}" class="modal-content">

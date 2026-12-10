@@ -38,7 +38,7 @@ class MultiBarcodeTest extends TestCase
 
     public function test_product_can_be_created_with_both_upc_and_ean_barcodes_auto_detected(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $category = Category::firstOrCreate(['name' => 'Processor']);
         $brand = Brand::firstOrCreate(['name' => 'AMD']);
 
@@ -71,7 +71,7 @@ class MultiBarcodeTest extends TestCase
 
     public function test_product_rejects_duplicate_barcodes_on_same_or_other_product(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $existing = $this->makeProduct(['barcode' => '036000291452']);
         $existing->syncBarcodes(['036000291452', '4006381333931']);
 
@@ -101,7 +101,7 @@ class MultiBarcodeTest extends TestCase
 
     public function test_product_update_syncs_multiple_barcodes_and_primary_column(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $product = $this->makeProduct(['barcode' => '036000291452']);
 
         $this->actingAs($user)->put("/inventory/{$product->id}", [
@@ -132,7 +132,7 @@ class MultiBarcodeTest extends TestCase
 
     public function test_scanner_and_search_resolve_both_primary_secondary_and_leading_zero_barcodes(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $product = $this->makeProduct(['name' => 'Dual Code SSD', 'barcode' => '036000291452']);
         $product->syncBarcodes(['036000291452', '4006381333931']);
 
@@ -179,7 +179,7 @@ class MultiBarcodeTest extends TestCase
 
     public function test_barcodes_can_be_added_promoted_and_removed_from_product_details_page(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $product = $this->makeProduct(['barcode' => '036000291452']);
 
         $this->actingAs($user)->post("/inventory/{$product->id}/barcodes", [
@@ -214,7 +214,7 @@ class MultiBarcodeTest extends TestCase
 
     public function test_updated_views_and_csv_export_render_multiple_barcodes_and_types(): void
     {
-        $user = User::factory()->create();
+        $user = $this->makeUserWithRole('Manager');
         $product = $this->makeProduct(['name' => 'Multi View Item', 'barcode' => '036000291452']);
         $product->syncBarcodes(['036000291452', '4006381333931']);
 

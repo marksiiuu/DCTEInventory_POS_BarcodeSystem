@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Product;
 use App\Models\ProductSerial;
 use App\Models\StockMovement;
@@ -97,6 +98,12 @@ class StockMovementController extends Controller
             return $movement;
         });
         $movement->load('product');
+
+        AuditLog::record(
+            'Stock Management',
+            $movement->type,
+            "{$movement->product->name} ({$movement->product->product_code}) {$movement->type_label} ({$movement->delta_label}, {$movement->balance_before} → {$movement->balance_after}) — {$movement->reason} [Ref {$movement->reference}]"
+        );
 
         $message = match ($movement->type) {
             'adjustment' => $movement->delta === 0

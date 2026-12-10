@@ -2,9 +2,12 @@
 @section('title','Record stock')
 @section('content')
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h4 class="mb-0">Record stock</h4>
-  <a href="{{ route('stock.index') }}" class="btn btn-light">← Back</a>
+<div class="page-header">
+  <div>
+    <h4 class="page-title">Record stock</h4>
+    <span class="page-subtitle">Update stock on hand by scanning a barcode or picking a product</span>
+  </div>
+  <a href="{{ route('stock.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
 </div>
 
 <form method="POST" action="{{ route('stock.store') }}" class="card card-body" style="max-width:720px">
@@ -72,8 +75,8 @@
   </div>
 
   <div class="d-flex gap-2">
-    <button class="btn btn-primary">Save</button>
-    <a href="{{ route('stock.index') }}" class="btn btn-light">Cancel</a>
+    <button type="submit" class="btn btn-dcte px-4">Save</button>
+    <a href="{{ route('stock.index') }}" class="btn btn-outline-secondary">Cancel</a>
   </div>
 </form>
 

@@ -2,12 +2,12 @@
 @section('title', 'Sales Transactions')
 
 @section('content')
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="page-header">
   <div>
-    <h4 class="mb-0 fw-bold">Sales Transactions</h4>
-    <small class="text-muted">Completed POS orders and printable receipts</small>
+    <h4 class="page-title">Sales Transactions</h4>
+    <span class="page-subtitle">Completed POS orders and printable receipts</span>
   </div>
-  <a href="{{ route('pos.index') }}" class="btn btn-sm text-white fw-semibold" style="background: linear-gradient(135deg, #D82197, #9D2BBD);">
+  <a href="{{ route('pos.index') }}" class="btn btn-sm btn-dcte">
     <i class="bi bi-cart-plus me-1"></i> New Sale
   </a>
 </div>
@@ -35,20 +35,20 @@
 
 <div class="card card-body mb-3">
   <form method="GET" class="row g-2 align-items-end">
-    <div class="col-md-3">
-      <label class="form-label small fw-semibold">Search</label>
+    <div class="col-12 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Search</label>
       <input name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Invoice # or customer">
     </div>
-    <div class="col-md-2">
-      <label class="form-label small fw-semibold">Status</label>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Status</label>
       <select name="status" class="form-select form-select-sm">
         <option value="">All</option>
         <option value="completed" @selected(request('status') === 'completed')>Completed</option>
         <option value="voided" @selected(request('status') === 'voided')>Voided</option>
       </select>
     </div>
-    <div class="col-md-2">
-      <label class="form-label small fw-semibold">Payment</label>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Payment</label>
       <select name="payment_method" class="form-select form-select-sm">
         <option value="">All</option>
         @foreach(['cash' => 'Cash', 'gcash' => 'GCash', 'card' => 'Card', 'bank_transfer' => 'Bank Transfer'] as $k => $lbl)
@@ -56,17 +56,17 @@
         @endforeach
       </select>
     </div>
-    <div class="col-md-2">
-      <label class="form-label small fw-semibold">From</label>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">From</label>
       <input type="date" name="from" value="{{ request('from') }}" class="form-control form-control-sm">
     </div>
-    <div class="col-md-1">
-      <label class="form-label small fw-semibold">To</label>
-      <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm">
-    </div>
-    <div class="col-md-2 d-flex gap-1">
-      <button class="btn btn-sm btn-primary flex-grow-1">Filter</button>
-      <a href="{{ route('sales.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    <div class="col-6 col-md-3 d-flex gap-2 align-items-end">
+      <div class="flex-grow-1">
+        <label class="form-label small fw-semibold mb-1">To</label>
+        <input type="date" name="to" value="{{ request('to') }}" class="form-control form-control-sm">
+      </div>
+      <button type="submit" class="btn btn-sm btn-dark flex-shrink-0">Filter</button>
+      <a href="{{ route('sales.index') }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">Reset</a>
     </div>
   </form>
 </div>

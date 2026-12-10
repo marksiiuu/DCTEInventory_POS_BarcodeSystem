@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Services\BarcodeService;
 use App\Services\StockService;
 use Illuminate\Http\Request;
@@ -33,6 +34,8 @@ class BarcodeController extends Controller
             ->limit(8)
             ->get();
 
+        $currency = Setting::getValue('currency_symbol', '₱');
+
         return view('barcode.index', compact(
             'code',
             'product',
@@ -40,7 +43,8 @@ class BarcodeController extends Controller
             'matchedBarcode',
             'detectedType',
             'detectedTypeLabel',
-            'recentProducts'
+            'recentProducts',
+            'currency'
         ));
     }
 

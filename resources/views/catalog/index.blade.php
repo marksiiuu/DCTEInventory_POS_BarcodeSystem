@@ -2,17 +2,20 @@
 @section('title', $plural)
 @section('content')
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h4 class="mb-0">{{ $plural }}</h4>
-  <a href="{{ route('products.index') }}" class="btn btn-light">← Inventory</a>
+<div class="page-header">
+  <div>
+    <h4 class="page-title">{{ $plural }}</h4>
+    <span class="page-subtitle">Organize inventory {{ strtolower($plural) }} used across products and reports</span>
+  </div>
+  <a href="{{ route('products.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Inventory</a>
 </div>
 
 <form method="POST" action="{{ route($routeBase . '.store') }}" class="card card-body mb-3" style="max-width:560px">
   @csrf
-  <label class="form-label" for="new-name">Add a {{ strtolower($label) }}</label>
+  <label class="form-label small fw-semibold" for="new-name">Add a {{ strtolower($label) }}</label>
   <div class="input-group">
     <input id="new-name" name="name" value="{{ old('name') }}" maxlength="100" class="form-control @error('name') is-invalid @enderror" placeholder="{{ $label }} name" required>
-    <button class="btn btn-primary">Add {{ strtolower($label) }}</button>
+    <button type="submit" class="btn btn-dcte">Add {{ strtolower($label) }}</button>
     @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
   </div>
 </form>
@@ -26,9 +29,9 @@
         <td class="fw-semibold">{{ $item->name }}</td>
         <td class="text-end">{{ $item->products_count }}</td>
         <td class="text-end text-nowrap">
-          <button class="btn btn-sm btn-outline-dark" title="Rename" data-bs-toggle="modal" data-bs-target="#renameModal"
+          <button type="button" class="btn btn-sm btn-outline-dark" title="Rename" data-bs-toggle="modal" data-bs-target="#renameModal"
                   data-action="{{ route($routeBase . '.update', $item->id) }}" data-name="{{ $item->name }}"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-outline-danger" title="Delete" data-bs-toggle="modal" data-bs-target="#deleteModal"
+          <button type="button" class="btn btn-sm btn-outline-danger" title="Delete" data-bs-toggle="modal" data-bs-target="#deleteModal"
                   data-action="{{ route($routeBase . '.destroy', $item->id) }}" data-name="{{ $item->name }}"><i class="bi bi-trash"></i></button>
         </td>
       </tr>

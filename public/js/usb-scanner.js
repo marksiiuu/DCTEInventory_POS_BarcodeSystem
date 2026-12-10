@@ -3,8 +3,8 @@
  * USB scanners act like fast keyboards (< 60ms between chars) ending with Enter or Tab.
  */
 (() => {
-  const CONNECTED_CLASSES = 'badge rounded-pill text-bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5';
-  const DISCONNECTED_CLASSES = 'badge rounded-pill text-bg-secondary-subtle text-secondary border border-secondary-subtle px-2.5 py-1.5';
+  const CONNECTED_CLASSES = 'badge rounded-pill text-bg-success-subtle text-success border border-success-subtle px-2 py-1';
+  const DISCONNECTED_CLASSES = 'badge rounded-pill text-bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1';
 
   let scanDetected = false;
   let hardwareConnected = false;
