@@ -70,7 +70,13 @@
           <td>{{ $p->model }}</td>
           <td><a href="{{ route('products.show',$p) }}#serials">{{ $p->serials->first()?->serial_number ?? '—' }}
               @if($p->serials->count()>1)<span class="badge bg-secondary">+{{ $p->serials->count()-1 }}</span>@endif</a></td>
-          <td><code>{{ $p->barcode }}</code></td>
+          <td>
+            <code>{{ $p->barcode }}</code>
+            <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($p->primary_barcode_type) }}">{{ $p->primary_barcode_label }}</span>
+            @if($p->barcodes->count() > 1)
+              <span class="badge bg-secondary" title="{{ $p->barcodes->pluck('barcode')->implode(', ') }}">+{{ $p->barcodes->count() - 1 }}</span>
+            @endif
+          </td>
           <td>{{ $p->quantity }}</td>
           <td>₱{{ number_format($p->purchase_price,2) }}</td>
           <td>₱{{ number_format($p->selling_price,2) }}</td>

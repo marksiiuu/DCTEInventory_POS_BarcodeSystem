@@ -53,7 +53,7 @@
       @foreach($products as $p)
         <div class="col pos-product-card"
              data-cat="{{ $p->category_id }}"
-             data-search="{{ strtolower($p->name . ' ' . $p->product_code . ' ' . $p->barcode . ' ' . ($p->brand?->name ?? '')) }}">
+             data-search="{{ strtolower($p->name . ' ' . $p->product_code . ' ' . $p->barcode . ' ' . $p->barcodes->pluck('barcode')->implode(' ') . ' ' . ($p->brand?->name ?? '')) }}">
           <div class="card h-100 {{ $p->quantity <= 0 ? 'opacity-50' : '' }}">
             <div class="card-body d-flex flex-column justify-content-between p-3">
               <div>

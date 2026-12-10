@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Product;
-use App\Models\ProductSerial;
+use App\Services\BarcodeService;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 
@@ -15,17 +15,33 @@ class BarcodeController extends Controller
         $code = trim((string) $r->query('code', ''));
         $product = null;
         $matchedSerial = null;
+        $matchedBarcode = null;
+        $detectedType = null;
+        $detectedTypeLabel = null;
 
         if ($code !== '') {
-            [$product, $matchedSerial] = $this->findByCode($code);
+            $detectedType = BarcodeService::detectType($code);
+            $detectedTypeLabel = BarcodeService::labelFor($detectedType);
+            [$product, $matchedSerial, $matchedBarcode] = Product::resolveScannedCode(
+                $code,
+                ['category', 'brand', 'barcodes', 'serials', 'movements.user']
+            );
         }
 
-        $recentProducts = Product::with(['category', 'brand'])
+        $recentProducts = Product::with(['category', 'brand', 'barcodes'])
             ->latest('updated_at')
             ->limit(8)
             ->get();
 
-        return view('barcode.index', compact('code', 'product', 'matchedSerial', 'recentProducts'));
+        return view('barcode.index', compact(
+            'code',
+            'product',
+            'matchedSerial',
+            'matchedBarcode',
+            'detectedType',
+            'detectedTypeLabel',
+            'recentProducts'
+        ));
     }
 
     public function lookup(Request $r)
@@ -35,21 +51,45 @@ class BarcodeController extends Controller
             return response()->json(['found' => false, 'message' => 'Enter a barcode or serial number.'], 422);
         }
 
-        [$product, $matchedSerial] = $this->findByCode($code);
+        $detectedType = BarcodeService::detectType($code);
+
+        [$product, $matchedSerial, $matchedBarcode] = Product::resolveScannedCode(
+            $code,
+            ['category', 'brand', 'barcodes']
+        );
 
         if (! $product) {
-            return response()->json(['found' => false, 'message' => "No product or serial matched \"{$code}\"."], 404);
+            return response()->json([
+                'found' => false,
+                'detected_type' => $detectedType,
+                'detected_type_label' => BarcodeService::labelFor($detectedType),
+                'message' => "No product or serial matched \"{$code}\".",
+            ], 404);
         }
 
         return response()->json([
             'found' => true,
+            'detected_type' => $detectedType,
+            'detected_type_label' => BarcodeService::labelFor($detectedType),
             'matched_serial' => $matchedSerial?->serial_number,
+            'matched_barcode' => $matchedBarcode ? [
+                'barcode' => $matchedBarcode->barcode,
+                'type' => $matchedBarcode->type,
+                'type_label' => $matchedBarcode->type_label,
+                'is_primary' => $matchedBarcode->is_primary,
+            ] : null,
             'product' => [
                 'id' => $product->id,
                 'product_code' => $product->product_code,
                 'name' => $product->name,
                 'model' => $product->model,
                 'barcode' => $product->barcode,
+                'barcodes' => $product->barcodes->map(fn ($b) => [
+                    'barcode' => $b->barcode,
+                    'type' => $b->type,
+                    'type_label' => $b->type_label,
+                    'is_primary' => $b->is_primary,
+                ])->values(),
                 'category' => $product->category?->name,
                 'brand' => $product->brand?->name,
                 'purchase_price' => (float) $product->purchase_price,
@@ -88,23 +128,5 @@ class BarcodeController extends Controller
         return redirect()
             ->route('barcode.index', ['code' => $product->barcode])
             ->with('success', "Stock updated for {$product->name}. Now {$movement->balance_after} on hand (Ref. {$movement->reference}).");
-    }
-
-    private function findByCode(string $code): array
-    {
-        $serial = ProductSerial::with('product.category', 'product.brand')
-            ->where('serial_number', $code)
-            ->first();
-
-        if ($serial?->product) {
-            return [$serial->product, $serial];
-        }
-
-        $product = Product::with(['category', 'brand', 'serials', 'movements.user'])
-            ->where('barcode', $code)
-            ->orWhere('product_code', $code)
-            ->first();
-
-        return [$product, null];
     }
 }

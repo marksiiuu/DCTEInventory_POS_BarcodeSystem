@@ -85,7 +85,7 @@ class ReportController extends Controller
     public function inventory(Request $r)
     {
         $currency = Setting::getValue('currency_symbol', '₱');
-        $products = Product::with(['category', 'brand'])->orderBy('name')->get();
+        $products = Product::with(['category', 'brand', 'barcodes'])->orderBy('name')->get();
 
         if ($r->query('export') === 'csv') {
             return response()->streamDownload(function () use ($products) {
@@ -97,7 +97,7 @@ class ReportController extends Controller
                         $p->name,
                         $p->category?->name,
                         $p->brand?->name,
-                        $p->barcode,
+                        $p->barcodes->pluck('barcode')->implode(' | ') ?: $p->barcode,
                         $p->quantity,
                         $p->low_stock_threshold,
                         $p->stock_status,

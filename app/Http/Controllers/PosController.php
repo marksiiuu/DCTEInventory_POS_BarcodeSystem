@@ -19,7 +19,7 @@ class PosController extends Controller
 {
     public function index()
     {
-        $products = Product::with(['category', 'brand', 'serials' => fn ($q) => $q->where('status', 'in_stock')])
+        $products = Product::with(['category', 'brand', 'barcodes', 'serials' => fn ($q) => $q->where('status', 'in_stock')])
             ->orderBy('name')
             ->get();
 

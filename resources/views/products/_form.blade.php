@@ -1,4 +1,20 @@
-@php $isEdit = isset($product); @endphp
+@php
+  $isEdit = isset($product);
+  $barcodeValues = old('barcodes');
+  if (! is_array($barcodeValues)) {
+      if ($isEdit) {
+          $barcodeValues = $product->barcodes->pluck('barcode')->all();
+          if ($barcodeValues === [] && filled($product->barcode)) {
+              $barcodeValues = [$product->barcode];
+          }
+      } else {
+          $barcodeValues = [trim((string) request('barcode', ''))];
+      }
+  }
+  if ($barcodeValues === []) {
+      $barcodeValues = [''];
+  }
+@endphp
 <div class="row g-3">
   <div class="col-md-6"><label class="form-label">Product Name *</label>
     <input name="name" value="{{ old('name', $product->name ?? '') }}" class="form-control @error('name') is-invalid @enderror">
@@ -19,10 +35,6 @@
   <div class="col-md-4"><label class="form-label">Model *</label>
     <input name="model" value="{{ old('model', $product->model ?? '') }}" class="form-control @error('model') is-invalid @enderror">
     @error('model')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
-
-  <div class="col-md-4"><label class="form-label">UPC / Barcode * <small class="text-muted">(USB scan ready)</small></label>
-    <input name="barcode" value="{{ old('barcode', $product->barcode ?? request('barcode', '')) }}" class="form-control usb-no-submit @error('barcode') is-invalid @enderror" @if(!$isEdit && !request('barcode')) autofocus @endif autocomplete="off">
-    @error('barcode')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
   @unless($isEdit)
   <div class="col-md-4"><label class="form-label">Serial Number <small class="text-muted">(optional)</small></label>
@@ -47,6 +59,52 @@
     <input type="number" name="low_stock_threshold" value="{{ old('low_stock_threshold', $product->low_stock_threshold) }}" class="form-control @error('low_stock_threshold') is-invalid @enderror"></div>
   @endunless
 
+  <div class="col-12">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+      <label class="form-label mb-0">
+        Barcodes (EAN / UPC) *
+        <small class="text-muted">(auto-detects EAN-13, EAN-8, UPC-A, UPC-E · USB scan ready)</small>
+      </label>
+      <button type="button" id="add-barcode-btn" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-plus-lg me-1"></i>Add Another Barcode
+      </button>
+    </div>
+
+    @error('barcodes')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
+
+    <div id="barcode-rows" class="vstack gap-2">
+      @foreach($barcodeValues as $idx => $code)
+        @php
+          $detected = \App\Services\BarcodeService::detectType((string) $code);
+          $detectedLabel = trim((string) $code) === '' ? 'Auto' : \App\Services\BarcodeService::labelFor($detected);
+          $detectedBadge = trim((string) $code) === '' ? 'secondary' : \App\Services\BarcodeService::badgeFor($detected);
+        @endphp
+        <div class="barcode-row">
+          <div class="input-group">
+            <span class="input-group-text small barcode-role-tag">{{ $idx === 0 ? 'Primary' : 'Alt' }}</span>
+            <input
+              type="text"
+              name="barcodes[]"
+              value="{{ $code }}"
+              class="form-control usb-no-submit barcode-input @error("barcodes.$idx") is-invalid @enderror"
+              placeholder="Scan or type EAN-13, UPC-A, EAN-8, or custom barcode..."
+              @if($idx === 0 && !$isEdit && !request('barcode')) autofocus @endif
+              autocomplete="off"
+            >
+            <span class="input-group-text barcode-type-wrap">
+              <span class="badge text-bg-{{ $detectedBadge }} barcode-type-badge">{{ $detectedLabel }}</span>
+            </span>
+            <button type="button" class="btn btn-outline-danger remove-barcode-btn {{ count($barcodeValues) <= 1 ? 'd-none' : '' }}" title="Remove barcode">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+          @error("barcodes.$idx")<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+          <div class="form-text barcode-hint"></div>
+        </div>
+      @endforeach
+    </div>
+  </div>
+
   <div class="col-12"><label class="form-label">Description</label>
     <textarea name="description" rows="3" class="form-control">{{ old('description', $product->description ?? '') }}</textarea></div>
 </div>
@@ -55,13 +113,73 @@
   <a href="{{ route('products.index') }}" class="btn btn-light">Cancel</a>
 </div>
 @push('scripts')
+<script src="{{ asset('js/barcode-detector.js') }}"></script>
 <script>
-document.querySelectorAll('.usb-no-submit').forEach(el => {
-  el.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+(() => {
+  const rowsWrap = document.getElementById('barcode-rows');
+  const addBtn = document.getElementById('add-barcode-btn');
+
+  function refreshRowMeta(row) {
+    const input = row.querySelector('.barcode-input');
+    const badge = row.querySelector('.barcode-type-badge');
+    const hint = row.querySelector('.barcode-hint');
+    const info = window.detectBarcodeInfo(input.value);
+    badge.textContent = info.label;
+    badge.className = `badge text-bg-${info.badgeClass} barcode-type-badge`;
+    hint.textContent = info.hint;
+  }
+
+  function refreshRowControls() {
+    const rows = rowsWrap.querySelectorAll('.barcode-row');
+    rows.forEach((row, idx) => {
+      row.querySelector('.barcode-role-tag').textContent = idx === 0 ? 'Primary' : 'Alt';
+      row.querySelector('.remove-barcode-btn').classList.toggle('d-none', rows.length <= 1);
+      refreshRowMeta(row);
+    });
+  }
+
+  rowsWrap.addEventListener('input', (e) => {
+    if (e.target.classList.contains('barcode-input')) {
+      refreshRowMeta(e.target.closest('.barcode-row'));
+    }
+  });
+
+  rowsWrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('.remove-barcode-btn');
+    if (!btn) return;
+    if (rowsWrap.querySelectorAll('.barcode-row').length <= 1) return;
+    btn.closest('.barcode-row').remove();
+    refreshRowControls();
+  });
+
+  addBtn.addEventListener('click', () => {
+    const row = document.createElement('div');
+    row.className = 'barcode-row';
+    row.innerHTML = `
+      <div class="input-group">
+        <span class="input-group-text small barcode-role-tag">Alt</span>
+        <input type="text" name="barcodes[]" class="form-control usb-no-submit barcode-input" placeholder="Scan or type second barcode (e.g. EAN-13 or UPC-A)..." autocomplete="off">
+        <span class="input-group-text barcode-type-wrap">
+          <span class="badge text-bg-secondary barcode-type-badge">Auto</span>
+        </span>
+        <button type="button" class="btn btn-outline-danger remove-barcode-btn" title="Remove barcode">
+          <i class="bi bi-trash"></i>
+        </button>
+      </div>
+      <div class="form-text barcode-hint"></div>
+    `;
+    rowsWrap.appendChild(row);
+    refreshRowControls();
+    row.querySelector('.barcode-input').focus();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.classList.contains('usb-no-submit')) {
       e.preventDefault();
     }
   });
-});
+
+  refreshRowControls();
+})();
 </script>
 @endpush

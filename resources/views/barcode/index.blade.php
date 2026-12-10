@@ -48,7 +48,13 @@
 @if($code !== '' && !$product)
   <div class="alert alert-warning d-flex align-items-center gap-2">
     <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-    <div>No product or serial number matched <strong>{{ $code }}</strong>. Try another barcode or <a href="{{ route('products.create', ['barcode' => $code]) }}" class="alert-link">register a new product</a>.</div>
+    <div>
+      No product or serial number matched <strong>{{ $code }}</strong>
+      @if($detectedTypeLabel)
+        <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($detectedType) }}">{{ $detectedTypeLabel }}</span>
+      @endif
+      . Try another barcode or <a href="{{ route('products.create', ['barcode' => $code]) }}" class="alert-link">register a new product</a>.
+    </div>
   </div>
 @endif
 
@@ -67,6 +73,16 @@
           </a>
         </div>
 
+        @if($code !== '' && $detectedTypeLabel)
+          <div class="alert alert-light border py-2 px-3 small mb-3 d-flex flex-wrap align-items-center gap-2">
+            <span>Scanned code: <code class="fw-semibold">{{ $code }}</code></span>
+            <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($detectedType) }}">{{ $detectedTypeLabel }}</span>
+            @if($matchedBarcode && $matchedBarcode->barcode !== $product->barcode)
+              <span class="text-muted">· Matched secondary barcode</span>
+            @endif
+          </div>
+        @endif
+
         @if($matchedSerial)
           <div class="alert alert-info py-2 px-3 small mb-3">
             <i class="bi bi-cpu me-1"></i> Matched Serial: <strong>{{ $matchedSerial->serial_number }}</strong>
@@ -77,8 +93,17 @@
         <div class="row g-3 text-center mb-3">
           <div class="col-4">
             <div class="p-3 rounded-3 bg-light">
-              <div class="small text-muted">Barcode</div>
-              <div class="fw-bold font-monospace">{{ $product->barcode }}</div>
+              <div class="small text-muted">Barcodes</div>
+              <div class="d-flex flex-column align-items-center gap-1 mt-1">
+                @forelse($product->barcodes as $b)
+                  <div class="small">
+                    <span class="fw-bold font-monospace">{{ $b->barcode }}</span>
+                    <span class="badge text-bg-{{ $b->type_badge }}">{{ $b->type_label }}</span>
+                  </div>
+                @empty
+                  <div class="fw-bold font-monospace">{{ $product->barcode }}</div>
+                @endforelse
+              </div>
             </div>
           </div>
           <div class="col-4">

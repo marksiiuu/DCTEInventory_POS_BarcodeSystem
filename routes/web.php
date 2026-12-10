@@ -25,6 +25,12 @@ Route::middleware('auth')->group(function () {
         ->names('products');
     Route::post('/inventory/{product}/serials', [ProductController::class, 'storeSerial'])
         ->name('products.serials.store');
+    Route::post('/inventory/{product}/barcodes', [ProductController::class, 'storeBarcode'])
+        ->name('products.barcodes.store');
+    Route::patch('/inventory/{product}/barcodes/{barcode}/primary', [ProductController::class, 'makePrimaryBarcode'])
+        ->name('products.barcodes.primary');
+    Route::delete('/inventory/{product}/barcodes/{barcode}', [ProductController::class, 'destroyBarcode'])
+        ->name('products.barcodes.destroy');
 
     // Barcode Scanner
     Route::get('/barcode-scanner', [BarcodeController::class, 'index'])->name('barcode.index');

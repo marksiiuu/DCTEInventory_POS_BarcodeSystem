@@ -36,7 +36,7 @@ class StockMovementController extends Controller
         return view('stock.create', [
             'product'  => $r->filled('product') ? Product::find($r->product) : null,
             'type'     => in_array($r->type, StockMovement::TYPES, true) ? $r->type : 'in',
-            'products' => Product::orderBy('name')->get(['id', 'product_code', 'name', 'quantity', 'barcode']),
+            'products' => Product::with('barcodes:id,product_id,barcode,type,is_primary')->orderBy('name')->get(['id', 'product_code', 'name', 'quantity', 'barcode']),
             'reasons'  => StockMovement::REASONS,
         ]);
     }
@@ -120,8 +120,7 @@ class StockMovementController extends Controller
             return back()->with('error', 'Scan a barcode or type a serial number first.');
         }
 
-        $product = Product::where('barcode', $code)->orWhere('product_code', $code)->first()
-            ?? ProductSerial::where('serial_number', $code)->first()?->product;
+        [$product] = Product::resolveScannedCode($code);
 
         if (! $product || $product->trashed()) {
             return back()->with('error', "No product found for \"{$code}\".");
