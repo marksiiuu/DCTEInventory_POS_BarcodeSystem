@@ -62,13 +62,22 @@
   <div class="row g-4">
     <div class="col-lg-7">
       <div class="card card-body h-100">
-        <div class="d-flex justify-content-between align-items-start mb-3">
-          <div>
-            <span class="badge bg-{{ $product->status_badge }} mb-2">{{ $product->stock_status }}</span>
-            <h5 class="fw-bold mb-1">{{ $product->name }}</h5>
-            <div class="text-muted small">{{ $product->product_code }} · {{ $product->category?->name }} · {{ $product->brand?->name }} ({{ $product->model }})</div>
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+          <div class="d-flex align-items-center gap-3">
+            <div class="border rounded-3 bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width: 64px; height: 64px;">
+              @if($product->image_url)
+                <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="w-100 h-100 object-fit-contain p-1">
+              @else
+                <i class="bi {{ $product->placeholder_icon }} fs-3 text-secondary opacity-50"></i>
+              @endif
+            </div>
+            <div>
+              <span class="badge bg-{{ $product->status_badge }} mb-1">{{ $product->stock_status }}</span>
+              <h5 class="fw-bold mb-1">{{ $product->name }}</h5>
+              <div class="text-muted small">{{ $product->product_code }} · {{ $product->category?->name }} · {{ $product->brand?->name }} ({{ $product->model }})</div>
+            </div>
           </div>
-          <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-outline-secondary">
+          <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">
             Full Details <i class="bi bi-arrow-right ms-1"></i>
           </a>
         </div>

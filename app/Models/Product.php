@@ -12,7 +12,7 @@ class Product extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'product_code','name','category_id','brand_id','model','barcode',
+        'product_code','name','category_id','brand_id','model','barcode','image_path',
         'purchase_price','selling_price','quantity','low_stock_threshold','description',
     ];
 
@@ -150,6 +150,34 @@ class Product extends Model
     public function getPrimaryBarcodeLabelAttribute(): string
     {
         return BarcodeService::labelFor($this->primary_barcode_type);
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        if (blank($this->image_path)) {
+            return null;
+        }
+
+        if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
+            return $this->image_path;
+        }
+
+        return asset('storage/' . ltrim($this->image_path, '/'));
+    }
+
+    public function getPlaceholderIconAttribute(): string
+    {
+        $category = strtolower((string) ($this->relationLoaded('category') ? $this->category?->name : ''));
+
+        return match (true) {
+            str_contains($category, 'processor') || str_contains($category, 'cpu') => 'bi-cpu',
+            str_contains($category, 'graphics') || str_contains($category, 'gpu') => 'bi-gpu-card',
+            str_contains($category, 'memory') || str_contains($category, 'ram') => 'bi-memory',
+            str_contains($category, 'storage') || str_contains($category, 'ssd') || str_contains($category, 'drive') => 'bi-device-ssd',
+            str_contains($category, 'motherboard') => 'bi-motherboard',
+            str_contains($category, 'power') || str_contains($category, 'psu') => 'bi-plug',
+            default => 'bi-box-seam',
+        };
     }
 
     // In Stock / Low Stock / Out of Stock

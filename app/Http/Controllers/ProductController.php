@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 use App\Models\{Brand, Category, Product, ProductBarcode};
 use App\Services\{BarcodeService, StockService};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
@@ -64,6 +65,7 @@ class ProductController extends Controller
             'purchase_price' => 'required|numeric|min:0',
             'selling_price'  => 'required|numeric|gte:purchase_price',
             'quantity'       => 'required|integer|min:0',
+            'image'          => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
             'description'    => 'nullable|string',
         ], [
             'barcodes.required'  => 'Enter at least one barcode (EAN or UPC).',
@@ -75,11 +77,13 @@ class ProductController extends Controller
         ]);
 
         $barcodes = BarcodeService::normalizeList($data['barcodes']);
+        $imagePath = $r->hasFile('image') ? $r->file('image')->store('products', 'public') : null;
 
-        DB::transaction(function () use ($data, $barcodes, $stock) {
-            $product = Product::create(Arr::except($data, ['serial_number', 'quantity', 'barcodes']) + [
+        DB::transaction(function () use ($data, $barcodes, $imagePath, $stock) {
+            $product = Product::create(Arr::except($data, ['serial_number', 'quantity', 'barcodes', 'image']) + [
                 'product_code' => 'DCTE-' . str_pad((Product::withTrashed()->max('id') ?? 0) + 1, 4, '0', STR_PAD_LEFT),
                 'barcode'      => $barcodes[0],
+                'image_path'   => $imagePath,
                 'quantity'     => 0,
             ]);
 
@@ -235,6 +239,8 @@ class ProductController extends Controller
             'purchase_price' => 'required|numeric|min:0',
             'selling_price'  => 'required|numeric|gte:purchase_price',
             'low_stock_threshold' => 'required|integer|min:0',
+            'image'          => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
+            'remove_image'   => 'nullable|boolean',
             'description'    => 'nullable|string',
         ], [
             'barcodes.required'  => 'Enter at least one barcode (EAN or UPC).',
@@ -245,11 +251,25 @@ class ProductController extends Controller
         ]);
 
         $barcodes = BarcodeService::normalizeList($data['barcodes']);
+        $oldImage = $product->image_path;
+        $newImage = $r->hasFile('image') ? $r->file('image')->store('products', 'public') : null;
+        $removeImage = $r->boolean('remove_image');
 
-        DB::transaction(function () use ($product, $data, $barcodes) {
-            $product->update(Arr::except($data, ['barcodes']));
+        DB::transaction(function () use ($product, $data, $barcodes, $newImage, $removeImage) {
+            $payload = Arr::except($data, ['barcodes', 'image', 'remove_image']);
+            if ($newImage !== null) {
+                $payload['image_path'] = $newImage;
+            } elseif ($removeImage) {
+                $payload['image_path'] = null;
+            }
+
+            $product->update($payload);
             $product->syncBarcodes($barcodes);
         });
+
+        if (($newImage !== null || $removeImage) && $oldImage && ! str_starts_with($oldImage, 'http')) {
+            Storage::disk('public')->delete($oldImage);
+        }
 
         return redirect()->route('products.show', $product)->with('success', 'Product updated.');
     }

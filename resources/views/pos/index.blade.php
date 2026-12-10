@@ -1,6 +1,21 @@
 @extends('layouts.app')
 @section('title', 'Point of Sale (POS)')
 
+@push('styles')
+<style>
+  .pos-card-media {
+    height: 112px;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  }
+  .pos-product-card.is-in-cart .card {
+    border: 2px solid #9D2BBD !important;
+    box-shadow: 0 0 0 3px rgba(157, 43, 189, 0.14);
+    background-color: #fdf7ff;
+  }
+</style>
+@endpush
+
 @section('content')
 @php $currency = $settings['currency_symbol'] ?? '₱'; $taxRate = (float) ($settings['tax_rate'] ?? 0); @endphp
 
@@ -52,19 +67,28 @@
     <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3" id="posProductGrid">
       @foreach($products as $p)
         <div class="col pos-product-card"
+             data-product-id="{{ $p->id }}"
              data-cat="{{ $p->category_id }}"
              data-search="{{ strtolower($p->name . ' ' . $p->product_code . ' ' . $p->barcode . ' ' . $p->barcodes->pluck('barcode')->implode(' ') . ' ' . ($p->brand?->name ?? '')) }}">
-          <div class="card h-100 {{ $p->quantity <= 0 ? 'opacity-50' : '' }}">
+          <div class="card h-100 overflow-hidden {{ $p->quantity <= 0 ? 'opacity-50' : '' }}">
+            <div class="pos-card-media position-relative d-flex align-items-center justify-content-center">
+              @if($p->image_url)
+                <img src="{{ $p->image_url }}" alt="{{ $p->name }}" class="w-100 h-100 object-fit-contain p-2">
+              @else
+                <i class="bi {{ $p->placeholder_icon }} fs-1 text-secondary opacity-50"></i>
+              @endif
+              <span class="badge bg-white text-dark border font-monospace shadow-sm position-absolute top-0 start-0 m-2">{{ $p->product_code }}</span>
+              <span class="badge bg-{{ $p->status_badge }} shadow-sm position-absolute top-0 end-0 m-2">{{ $p->quantity }} left</span>
+              <span class="badge text-bg-success shadow-sm position-absolute bottom-0 start-0 m-2 d-none pos-in-cart-badge">
+                <i class="bi bi-check-circle-fill me-1"></i>In cart: <span class="pos-in-cart-qty">0</span>
+              </span>
+            </div>
             <div class="card-body d-flex flex-column justify-content-between p-3">
               <div>
-                <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
-                  <span class="badge bg-light text-dark border font-monospace">{{ $p->product_code }}</span>
-                  <span class="badge bg-{{ $p->status_badge }}">{{ $p->quantity }} left</span>
-                </div>
                 <h6 class="fw-bold mb-1 small">{{ $p->name }}</h6>
                 <div class="text-muted" style="font-size:.75rem;">{{ $p->brand?->name }} · {{ $p->category?->name }}</div>
               </div>
-              <div class="mt-3 d-flex justify-content-between align-items-center">
+              <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
                 <span class="fw-bold text-dark">{{ $currency }}{{ number_format($p->selling_price, 2) }}</span>
                 <button
                   type="button"
@@ -74,6 +98,8 @@
                   data-code="{{ $p->product_code }}"
                   data-name="{{ $p->name }}"
                   data-barcode="{{ $p->barcode }}"
+                  data-image="{{ $p->image_url ?? '' }}"
+                  data-icon="{{ $p->placeholder_icon }}"
                   data-price="{{ (float) $p->selling_price }}"
                   data-stock="{{ (int) $p->quantity }}"
                   data-serials='@json($p->serials->pluck("serial_number"))'
@@ -206,6 +232,31 @@
   const cart = [];
 
   const fmt = (n) => currency + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function syncProductCardsWithCart() {
+    const qtyById = new Map(cart.map(item => [Number(item.id), Number(item.quantity)]));
+    document.querySelectorAll('.pos-product-card').forEach(card => {
+      const id = Number(card.dataset.productId);
+      const qty = qtyById.get(id) || 0;
+      const inCart = qty > 0;
+      card.classList.toggle('is-in-cart', inCart);
+
+      const badge = card.querySelector('.pos-in-cart-badge');
+      const qtySpan = card.querySelector('.pos-in-cart-qty');
+      if (badge && qtySpan) {
+        badge.classList.toggle('d-none', !inCart);
+        qtySpan.textContent = String(qty);
+      }
+
+      const btn = card.querySelector('.add-to-cart-btn');
+      if (btn) {
+        btn.innerHTML = inCart
+          ? `<i class="bi bi-check-circle-fill me-1"></i>Added (${qty})`
+          : '<i class="bi bi-plus-lg"></i> Add';
+      }
+    });
+  }
 
   function showError(msg) {
     const el = document.getElementById('posAlert');
@@ -238,6 +289,7 @@
       container.appendChild(emptyMsg);
       emptyMsg.classList.remove('d-none');
       document.getElementById('checkoutBtn').disabled = true;
+      syncProductCardsWithCart();
       updateTotals();
       return;
     }
@@ -247,12 +299,20 @@
     cart.forEach((item, idx) => {
       const row = document.createElement('div');
       row.className = 'border rounded-3 p-2 bg-white';
-      const serialOptions = (item.serials || []).map(s => `<option value="${s}" ${item.serial_number === s ? 'selected' : ''}>${s}</option>`).join('');
+      const serialOptions = (item.serials || []).map(s => `<option value="${esc(s)}" ${item.serial_number === s ? 'selected' : ''}>${esc(s)}</option>`).join('');
+      const thumb = item.image
+        ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-100 h-100 object-fit-contain p-1">`
+        : `<i class="bi ${esc(item.icon || 'bi-box-seam')} fs-5 text-secondary"></i>`;
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
-          <div>
-            <div class="fw-semibold small">${item.name}</div>
-            <div class="text-muted" style="font-size:.75rem;">${fmt(item.price)} each · ${item.stock} left</div>
+          <div class="d-flex align-items-center gap-2 min-w-0">
+            <div class="border rounded-2 bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width: 44px; height: 44px;">
+              ${thumb}
+            </div>
+            <div class="min-w-0">
+              <div class="fw-semibold small text-truncate">${esc(item.name)}</div>
+              <div class="text-muted" style="font-size:.75rem;">${fmt(item.price)} each · ${item.stock} left</div>
+            </div>
           </div>
           <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-btn" data-idx="${idx}"><i class="bi bi-x-lg"></i></button>
         </div>
@@ -289,6 +349,7 @@
       cart[s.dataset.idx].serial_number = s.value;
     });
 
+    syncProductCardsWithCart();
     updateTotals();
   }
 
@@ -318,6 +379,8 @@
         id: Number(btn.dataset.id),
         code: btn.dataset.code,
         name: btn.dataset.name,
+        image: btn.dataset.image || '',
+        icon: btn.dataset.icon || 'bi-box-seam',
         price: Number(btn.dataset.price),
         stock: Number(btn.dataset.stock),
         serials: JSON.parse(btn.dataset.serials || '[]'),
@@ -373,6 +436,8 @@
       id: data.product.id,
       code: data.product.product_code,
       name: data.product.name,
+      image: data.product.image_url || '',
+      icon: data.product.placeholder_icon || 'bi-box-seam',
       price: data.product.selling_price,
       stock: data.product.quantity,
       serials: data.product.available_serials || [],

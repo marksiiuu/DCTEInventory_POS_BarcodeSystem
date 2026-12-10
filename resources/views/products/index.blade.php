@@ -64,7 +64,18 @@
       @forelse($products as $p)
         <tr>
           <td>{{ $p->product_code }}</td>
-          <td class="fw-semibold">{{ $p->name }}</td>
+          <td class="fw-semibold">
+            <div class="d-flex align-items-center gap-2">
+              <div class="border rounded-2 bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width: 36px; height: 36px;">
+                @if($p->image_url)
+                  <img src="{{ $p->image_url }}" alt="{{ $p->name }}" class="w-100 h-100 object-fit-contain p-1">
+                @else
+                  <i class="bi {{ $p->placeholder_icon }} text-secondary"></i>
+                @endif
+              </div>
+              <span>{{ $p->name }}</span>
+            </div>
+          </td>
           <td>{{ $p->category->name }}</td>
           <td>{{ $p->brand->name }}</td>
           <td>{{ $p->model }}</td>

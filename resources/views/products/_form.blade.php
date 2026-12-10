@@ -105,6 +105,29 @@
     </div>
   </div>
 
+  <div class="col-12">
+    <label class="form-label">Product Picture <small class="text-muted">(optional · JPG, PNG, WebP, max 2MB)</small></label>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <div id="product-image-preview" class="border rounded-3 bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width: 76px; height: 76px;">
+        @if($isEdit && $product->image_url)
+          <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="w-100 h-100 object-fit-contain p-1">
+        @else
+          <i class="bi {{ $isEdit ? $product->placeholder_icon : 'bi-image' }} fs-3 text-muted"></i>
+        @endif
+      </div>
+      <div class="flex-grow-1" style="min-width: 240px;">
+        <input type="file" name="image" id="product-image-input" accept="image/*" class="form-control @error('image') is-invalid @enderror">
+        @error('image')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        @if($isEdit && $product->image_url)
+          <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" name="remove_image" value="1" id="remove-image-check" @checked(old('remove_image'))>
+            <label class="form-check-label small text-danger" for="remove-image-check">Remove current picture</label>
+          </div>
+        @endif
+      </div>
+    </div>
+  </div>
+
   <div class="col-12"><label class="form-label">Description</label>
     <textarea name="description" rows="3" class="form-control">{{ old('description', $product->description ?? '') }}</textarea></div>
 </div>
@@ -180,6 +203,22 @@
   });
 
   refreshRowControls();
+
+  const imgInput = document.getElementById('product-image-input');
+  const imgPreview = document.getElementById('product-image-preview');
+  const removeCheck = document.getElementById('remove-image-check');
+  if (imgInput && imgPreview) {
+    imgInput.addEventListener('change', () => {
+      const file = imgInput.files && imgInput.files[0];
+      if (!file) return;
+      if (removeCheck) removeCheck.checked = false;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        imgPreview.innerHTML = `<img src="${ev.target.result}" alt="Preview" class="w-100 h-100 object-fit-contain p-1">`;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 })();
 </script>
 @endpush

@@ -11,30 +11,39 @@
 </div>
 
 <div class="card card-body mb-3">
-  <div class="row">
-    <div class="col-md-4"><small class="text-muted">Product ID</small><div>{{ $product->product_code }}</div></div>
-    <div class="col-md-4"><small class="text-muted">Category / Brand</small><div>{{ $product->category->name }} / {{ $product->brand->name }}</div></div>
-    <div class="col-md-4"><small class="text-muted">Model</small><div>{{ $product->model }}</div></div>
-    <div class="col-md-4 mt-3">
-      <small class="text-muted">Barcodes (EAN / UPC)</small>
-      <div class="d-flex flex-column gap-1 mt-1">
-        @forelse($product->barcodes as $b)
-          <div class="d-flex align-items-center gap-1 flex-wrap">
-            <code>{{ $b->barcode }}</code>
-            <span class="badge text-bg-{{ $b->type_badge }}">{{ $b->type_label }}</span>
-            @if($b->is_primary)<span class="badge text-bg-dark">Primary</span>@endif
-          </div>
-        @empty
-          <div class="d-flex align-items-center gap-1">
-            <code>{{ $product->barcode }}</code>
-            <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($product->primary_barcode_type) }}">{{ $product->primary_barcode_label }}</span>
-          </div>
-        @endforelse
-      </div>
+  <div class="d-flex flex-column flex-md-row gap-3">
+    <div class="border rounded-3 bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width: 112px; height: 112px;">
+      @if($product->image_url)
+        <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="w-100 h-100 object-fit-contain p-2">
+      @else
+        <i class="bi {{ $product->placeholder_icon }} fs-1 text-secondary opacity-50"></i>
+      @endif
     </div>
-    <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
-    <div class="col-md-4 mt-3"><small class="text-muted">Price (buy / sell)</small><div>₱{{ number_format($product->purchase_price,2) }} / ₱{{ number_format($product->selling_price,2) }}</div></div>
-    <div class="col-12 mt-3"><small class="text-muted">Description</small><div>{{ $product->description ?: '—' }}</div></div>
+    <div class="row flex-grow-1">
+      <div class="col-md-4"><small class="text-muted">Product ID</small><div>{{ $product->product_code }}</div></div>
+      <div class="col-md-4"><small class="text-muted">Category / Brand</small><div>{{ $product->category->name }} / {{ $product->brand->name }}</div></div>
+      <div class="col-md-4"><small class="text-muted">Model</small><div>{{ $product->model }}</div></div>
+      <div class="col-md-4 mt-3">
+        <small class="text-muted">Barcodes (EAN / UPC)</small>
+        <div class="d-flex flex-column gap-1 mt-1">
+          @forelse($product->barcodes as $b)
+            <div class="d-flex align-items-center gap-1 flex-wrap">
+              <code>{{ $b->barcode }}</code>
+              <span class="badge text-bg-{{ $b->type_badge }}">{{ $b->type_label }}</span>
+              @if($b->is_primary)<span class="badge text-bg-dark">Primary</span>@endif
+            </div>
+          @empty
+            <div class="d-flex align-items-center gap-1">
+              <code>{{ $product->barcode }}</code>
+              <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($product->primary_barcode_type) }}">{{ $product->primary_barcode_label }}</span>
+            </div>
+          @endforelse
+        </div>
+      </div>
+      <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
+      <div class="col-md-4 mt-3"><small class="text-muted">Price (buy / sell)</small><div>₱{{ number_format($product->purchase_price,2) }} / ₱{{ number_format($product->selling_price,2) }}</div></div>
+      <div class="col-12 mt-3"><small class="text-muted">Description</small><div>{{ $product->description ?: '—' }}</div></div>
+    </div>
   </div>
 </div>
 

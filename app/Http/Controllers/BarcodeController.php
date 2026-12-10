@@ -84,6 +84,8 @@ class BarcodeController extends Controller
                 'name' => $product->name,
                 'model' => $product->model,
                 'barcode' => $product->barcode,
+                'image_url' => $product->image_url,
+                'placeholder_icon' => $product->placeholder_icon,
                 'barcodes' => $product->barcodes->map(fn ($b) => [
                     'barcode' => $b->barcode,
                     'type' => $b->type,
