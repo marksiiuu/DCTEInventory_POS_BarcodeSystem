@@ -1,10 +1,10 @@
 @extends('layouts.app')
-@section('title','Inventory')
+@section('title', ($condition ?? 'new') === 'pre_owned' ? 'Pre-owned Inventory' : 'Inventory')
 @section('content')
 
 <div class="page-header">
   <div>
-    <h4 class="page-title">Inventory Management</h4>
+    <h4 class="page-title">{{ ($condition ?? 'new') === 'pre_owned' ? 'Pre-owned Inventory' : 'Inventory Management' }}</h4>
     <span class="page-subtitle">Manage products, barcodes, stock levels, and archived items</span>
   </div>
   <div class="d-flex flex-wrap align-items-center gap-2">
@@ -20,6 +20,11 @@
     </a>
   </div>
 </div>
+
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {{ ($condition ?? 'new') === 'new' ? 'active' : '' }}" href="{{ route('products.index') }}">Brand new</a></li>
+  <li class="nav-item"><a class="nav-link {{ ($condition ?? 'new') === 'pre_owned' ? 'active' : '' }}" href="{{ route('products.pre-owned') }}">Pre-owned</a></li>
+</ul>
 
 <form id="inventoryFilterForm" class="card card-body mb-3" method="GET">
   <div class="row g-2 align-items-center">
@@ -51,7 +56,7 @@
         <option value="today" @selected($addedFilter === 'today')>Added Today</option>
       </select>
       <button type="submit" class="btn btn-sm btn-dark flex-shrink-0 px-3">Filter</button>
-      <a href="{{ route('products.index') }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">Reset</a>
+      <a href="{{ ($condition ?? 'new') === 'pre_owned' ? route('products.pre-owned') : route('products.index') }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">Reset</a>
     </div>
   </div>
   <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top">

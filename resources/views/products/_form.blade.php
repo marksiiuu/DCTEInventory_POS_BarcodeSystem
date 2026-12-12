@@ -53,6 +53,68 @@
   @endunless
 
   <div class="col-12">
+    <label class="form-label d-block">Condition</label>
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="radio" name="condition" id="condition_new" value="new" @checked(old('condition', $product->condition ?? 'new') === 'new')>
+      <label class="form-check-label" for="condition_new">Brand new</label>
+    </div>
+    <div class="form-check form-check-inline">
+      <input class="form-check-input" type="radio" name="condition" id="condition_pre_owned" value="pre_owned" @checked(old('condition', $product->condition ?? 'new') === 'pre_owned')>
+      <label class="form-check-label" for="condition_pre_owned">Pre-owned (trade-in)</label>
+    </div>
+    @error('condition')<div class="text-danger small">{{ $message }}</div>@enderror
+  </div>
+
+  <div class="col-12" id="condition-notes-wrap" style="{{ old('condition', $product->condition ?? 'new') === 'pre_owned' ? '' : 'display:none;' }}">
+    <label class="form-label">Condition notes</label>
+    <textarea name="condition_notes" rows="3" class="form-control @error('condition_notes') is-invalid @enderror">{{ old('condition_notes', $product->condition_notes ?? '') }}</textarea>
+    @error('condition_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+  </div>
+
+  <div class="col-12">
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="is_bundle" value="1" id="is_bundle" @checked(old('is_bundle', $product->is_bundle ?? false))>
+      <label class="form-check-label" for="is_bundle">This is a PC bundle</label>
+    </div>
+  </div>
+
+  <div class="col-12" id="bundle-components-wrap" style="{{ old('is_bundle', $product->is_bundle ?? false) ? '' : 'display:none;' }}">
+    <label class="form-label">Bundle components</label>
+    @php
+      $componentRows = old('components');
+      if (! is_array($componentRows)) {
+          $componentRows = isset($product) ? $product->bundleComponents->map(fn ($b) => ['product_id' => $b->component_product_id, 'quantity' => $b->quantity])->values()->all() : [];
+      }
+      if (empty($componentRows)) {
+          $componentRows = [['product_id' => '', 'quantity' => 1]];
+      }
+    @endphp
+    <div id="bundle-rows" class="vstack gap-2 mb-2">
+      @foreach($componentRows as $idx => $comp)
+        <div class="bundle-row row g-2 align-items-center">
+          <div class="col-md-7">
+            <select name="components[{{ $idx }}][product_id]" class="form-select form-select-sm">
+              <option value="">Select component product</option>
+              @foreach(($products ?? []) as $cp)
+                <option value="{{ $cp->id }}" @selected(($comp['product_id'] ?? '') == $cp->id)>{{ $cp->product_code }} — {{ $cp->name }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="col-md-2">
+            <input type="number" min="1" name="components[{{ $idx }}][quantity]" value="{{ $comp['quantity'] ?? 1 }}" class="form-control form-control-sm" placeholder="Qty">
+          </div>
+          <div class="col-md-2">
+            <button type="button" class="btn btn-sm btn-outline-danger remove-component-btn">Remove</button>
+          </div>
+        </div>
+      @endforeach
+    </div>
+    <button type="button" id="add-component-btn" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-plus-lg me-1"></i>Add Component
+    </button>
+  </div>
+
+  <div class="col-12">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
       <label class="form-label mb-0">
         Barcodes (EAN / UPC)
@@ -212,6 +274,65 @@
       reader.readAsDataURL(file);
     });
   }
+
+  // Condition notes shown only for pre-owned.
+  const conditionRadios = document.querySelectorAll('input[name="condition"]');
+  const conditionNotesWrap = document.getElementById('condition-notes-wrap');
+  function syncConditionNotes() {
+    const selected = document.querySelector('input[name="condition"]:checked');
+    if (!conditionNotesWrap) return;
+    conditionNotesWrap.style.display = (selected && selected.value === 'pre_owned') ? '' : 'none';
+  }
+  conditionRadios.forEach(r => r.addEventListener('change', syncConditionNotes));
+  syncConditionNotes();
+
+  // Bundle components picker.
+  const bundleCheckbox = document.getElementById('is_bundle');
+  const bundleWrap = document.getElementById('bundle-components-wrap');
+  const bundleRows = document.getElementById('bundle-rows');
+  const addComponentBtn = document.getElementById('add-component-btn');
+  function syncBundleWrap() {
+    if (!bundleWrap) return;
+    bundleWrap.style.display = (bundleCheckbox && bundleCheckbox.checked) ? '' : 'none';
+  }
+  if (bundleCheckbox) {
+    bundleCheckbox.addEventListener('change', syncBundleWrap);
+    syncBundleWrap();
+  }
+
+  function reindexBundleRows() {
+    if (!bundleRows) return;
+    bundleRows.querySelectorAll('.bundle-row').forEach((row, idx) => {
+      const sel = row.querySelector('select');
+      const qty = row.querySelector('input[type="number"]');
+      if (sel) sel.name = `components[${idx}][product_id]`;
+      if (qty) qty.name = `components[${idx}][quantity]`;
+    });
+  }
+
+  if (addComponentBtn && bundleRows) {
+    addComponentBtn.addEventListener('click', () => {
+      const first = bundleRows.querySelector('.bundle-row');
+      if (!first) return;
+      const clone = first.cloneNode(true);
+      const sel = clone.querySelector('select');
+      const qty = clone.querySelector('input[type="number"]');
+      if (sel) sel.value = '';
+      if (qty) qty.value = 1;
+      bundleRows.appendChild(clone);
+      reindexBundleRows();
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.remove-component-btn');
+    if (!btn) return;
+    const row = btn.closest('.bundle-row');
+    if (row && bundleRows && bundleRows.querySelectorAll('.bundle-row').length > 1) {
+      row.remove();
+      reindexBundleRows();
+    }
+  });
 })();
 </script>
 @endpush

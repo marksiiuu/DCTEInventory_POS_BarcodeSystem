@@ -5,6 +5,7 @@ use App\Services\BarcodeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\ProductBundle;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
@@ -14,6 +15,11 @@ class Product extends Model
     protected $fillable = [
         'product_code','name','category_id','brand_id','model','barcode','image_path',
         'selling_price','quantity','low_stock_threshold','description',
+        'condition','condition_notes','is_bundle',
+    ];
+
+    protected $casts = [
+        'is_bundle' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -49,6 +55,12 @@ class Product extends Model
     public function barcodes()  { return $this->hasMany(ProductBarcode::class)->orderByDesc('is_primary')->orderBy('id'); }
     public function movements() { return $this->hasMany(StockMovement::class)->latest()->latest('id'); }
     public function saleItems() { return $this->hasMany(SaleItem::class); }
+    public function bundleComponents() { return $this->hasMany(ProductBundle::class, 'bundle_product_id'); }
+    // Convenience aliases used by views/tests.
+    public function components() { return $this->bundleComponents(); }
+    public function bundles() { return $this->bundleComponents(); }
+    public function productBundles() { return $this->bundleComponents(); }
+    public function componentOf() { return $this->hasMany(ProductBundle::class, 'component_product_id'); }
 
     /**
      * Sync all barcodes for this product and keep products.barcode synced to the primary barcode.
@@ -198,6 +210,16 @@ class Product extends Model
     public function scopeNeedsRestock(Builder $q): Builder
     {
         return $q->whereColumn('quantity', '<=', 'low_stock_threshold');
+    }
+
+    public function scopeNewCondition(Builder $q): Builder
+    {
+        return $q->where('condition', 'new');
+    }
+
+    public function scopePreOwned(Builder $q): Builder
+    {
+        return $q->where('condition', 'pre_owned');
     }
 
     public function scopeSearch(Builder $q, ?string $term): Builder

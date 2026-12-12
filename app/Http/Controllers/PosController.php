@@ -79,11 +79,30 @@ class PosController extends Controller
                 $lineSubtotal = round((float) $product->selling_price * $qty, 2);
                 $subtotal += $lineSubtotal;
 
+                $components = [];
+                if ($product->is_bundle) {
+                    $bundles = \App\Models\ProductBundle::where('bundle_product_id', $product->id)->get();
+                    foreach ($bundles as $bundle) {
+                        $component = Product::lockForUpdate()->findOrFail($bundle->component_product_id);
+                        $needed = (int) $bundle->quantity * $qty;
+                        if ((int) $component->quantity < $needed) {
+                            throw ValidationException::withMessages([
+                                'items' => "Only {$component->quantity} unit(s) of component {$component->name} on hand, so {$needed} cannot be removed for bundle {$product->name}.",
+                            ]);
+                        }
+                        $components[] = [
+                            'product' => $component,
+                            'per_bundle' => (int) $bundle->quantity,
+                        ];
+                    }
+                }
+
                 $preparedItems[] = [
                     'product' => $product,
                     'quantity' => $qty,
                     'unit_price' => (float) $product->selling_price,
                     'subtotal' => $lineSubtotal,
+                    'components' => $components,
                 ];
             }
 
@@ -122,6 +141,15 @@ class PosController extends Controller
                     "POS Sale {$invoice}",
                     auth()->id()
                 );
+
+                foreach ($item['components'] as $component) {
+                    $stock->stockOut(
+                        $component['product'],
+                        $component['per_bundle'] * $item['quantity'],
+                        "Bundle sale {$invoice}",
+                        auth()->id()
+                    );
+                }
 
                 SaleItem::create([
                     'sale_id' => $sale->id,

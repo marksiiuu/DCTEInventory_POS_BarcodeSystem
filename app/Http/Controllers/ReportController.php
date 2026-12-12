@@ -103,7 +103,11 @@ class ReportController extends Controller
     public function inventory(Request $r)
     {
         $currency = Setting::getValue('currency_symbol', '₱');
-        $products = Product::with(['category', 'brand', 'barcodes'])->orderBy('name')->get();
+        $condition = in_array($r->query('condition'), ['new', 'pre_owned'], true) ? $r->query('condition') : null;
+        $products = Product::with(['category', 'brand', 'barcodes'])
+            ->when($condition, fn ($q, $v) => $q->where('condition', $v))
+            ->orderBy('name')
+            ->get();
 
         if ($r->query('export') === 'csv') {
             return response()->streamDownload(function () use ($products) {
@@ -134,12 +138,13 @@ class ReportController extends Controller
             'low_or_out' => $products->filter(fn ($p) => $p->quantity <= $p->low_stock_threshold)->count(),
         ];
 
-        $categoryBreakdown = Category::with('products')->orderBy('name')->get()->map(function ($cat) {
+        $categoryBreakdown = Category::orderBy('name')->get()->map(function ($cat) use ($condition) {
+            $catProducts = $cat->products()->when($condition, fn ($q, $v) => $q->where('condition', $v))->get();
             return [
                 'name' => $cat->name,
-                'skus' => $cat->products->count(),
-                'units' => $cat->products->sum('quantity'),
-                'retail_value' => $cat->products->sum(fn ($p) => $p->quantity * (float) $p->selling_price),
+                'skus' => $catProducts->count(),
+                'units' => $catProducts->sum('quantity'),
+                'retail_value' => $catProducts->sum(fn ($p) => $p->quantity * (float) $p->selling_price),
             ];
         });
 
@@ -159,6 +164,7 @@ class ReportController extends Controller
 
         $restockAlerts = Product::with('category')
             ->needsRestock()
+            ->when($condition, fn ($q, $v) => $q->where('condition', $v))
             ->orderBy('quantity')
             ->orderBy('name')
             ->paginate(10)

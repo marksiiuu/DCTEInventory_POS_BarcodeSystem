@@ -290,6 +290,9 @@
       <a href="{{ route('products.index') }}" title="Inventory Management" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit', 'categories.*', 'brands.*') ? 'active' : '' }}">
         <i class="bi bi-box-seam"></i><span>Inventory Management</span>
       </a>
+      <a href="{{ route('products.pre-owned') }}" title="Pre-owned Inventory" class="nav-item-link {{ request()->routeIs('products.pre-owned') ? 'active' : '' }}">
+        <i class="bi bi-arrow-repeat"></i><span>Pre-owned</span>
+      </a>
       <a href="{{ route('products.create') }}" title="Product Registration" class="nav-item-link {{ request()->routeIs('products.create') ? 'active' : '' }}">
         <i class="bi bi-plus-square"></i><span>Product Registration</span>
       </a>

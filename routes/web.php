@@ -27,6 +27,7 @@ Route::middleware('auth')->group(function () {
 
     // Inventory, Catalog & Stock Management (Admin, Manager, Inventory Staff)
     Route::middleware('role:Admin|Manager|Inventory Staff')->group(function () {
+        Route::get('/inventory/pre-owned', [ProductController::class, 'preOwned'])->name('products.pre-owned');
         Route::post('/inventory/{id}/restore', [ProductController::class, 'restore'])->name('products.restore');
         Route::resource('inventory', ProductController::class)
             ->parameters(['inventory' => 'product'])

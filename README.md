@@ -61,6 +61,22 @@ In order to ensure that the Laravel community is welcoming to all, please review
 
 If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
+## Feature Notes
+
+### Product condition (new vs pre-owned / trade-in)
+- Products now carry a `condition` column (`new` or `pre_owned`, default `new`, indexed) and optional `condition_notes`.
+- Inventory is split into two pages: `/inventory` (brand new) and `/inventory/pre-owned` (pre-owned / trade-ins). Both share the same table and filters.
+- A "Pre-owned" item was added to the sidebar navigation.
+- Stock-in movements gained a "Trade-in" reason.
+- Stock counts, low-stock flags, and the inventory report respect the current condition filter.
+
+### PC bundles
+- Products can be marked as a PC bundle (`is_bundle`). Bundle composition is stored in `product_bundles` (bundle product, component product, quantity, unique pair).
+- The product form lets you mark a product as a bundle and pick components with quantities.
+- The product detail page lists bundle components and shows how many bundles can be assembled from current component stock.
+- Selling a bundle in POS also stocks out each component (component quantity × sold quantity) with reason "Bundle sale {invoice}" and fails when a component is short.
+- Bundle products are not expanded into component sales; non-bundle behavior is unchanged.
+
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).

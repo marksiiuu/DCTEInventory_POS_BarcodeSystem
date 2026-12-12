@@ -58,6 +58,28 @@
       </div>
       <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
       <div class="col-md-4 mt-3"><small class="text-muted">Selling Price</small><div>{{ $currency }}{{ number_format($product->selling_price,2) }}</div></div>
+      <div class="col-md-4 mt-3"><small class="text-muted">Condition</small><div>{{ $product->condition === 'pre_owned' ? 'Pre-owned (trade-in)' : 'Brand new' }}</div></div>
+      @if($product->condition === 'pre_owned' && filled($product->condition_notes))
+        <div class="col-12 mt-3"><small class="text-muted">Condition notes</small><div>{{ $product->condition_notes }}</div></div>
+      @endif
+      @if($product->is_bundle)
+        <div class="col-12 mt-3">
+          <small class="text-muted">Bundle components</small>
+          <ul class="mb-1 mt-1">
+            @forelse($product->bundleComponents as $bc)
+              <li>{{ $bc->componentProduct->name ?? $bc->component->name }} × {{ $bc->quantity }}</li>
+            @empty
+              <li class="text-muted">No components added.</li>
+            @endforelse
+          </ul>
+          @php
+            $availableBundles = $product->bundleComponents->isEmpty()
+                ? $product->quantity
+                : $product->bundleComponents->map(fn ($bc) => (int) floor(($bc->componentProduct->quantity ?? 0) / max(1, (int) $bc->quantity)))->min();
+          @endphp
+          <div class="small text-muted">Available bundles: {{ $availableBundles }}</div>
+        </div>
+      @endif
       <div class="col-12 mt-3"><small class="text-muted">Description</small><div>{{ $product->description ?: '—' }}</div></div>
     </div>
   </div>
