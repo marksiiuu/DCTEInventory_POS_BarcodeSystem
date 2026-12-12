@@ -26,6 +26,8 @@ class InventorySeeder extends Seeder
             }
 
             $seededAt = now()->subDays(7);
+            $categoryIds = [];
+            $brandIds = [];
 
             foreach ($items as $index => $row) {
                 $specs = is_array($row['specs'] ?? null) ? $row['specs'] : [];
@@ -41,11 +43,16 @@ class InventorySeeder extends Seeder
                     ? 'pre_owned'
                     : 'brand_new';
 
+                $categoryId = $categoryIds[$categoryName]
+                    ??= Category::firstOrCreate(['name' => $categoryName])->id;
+                $brandId = $brandIds[$brandName]
+                    ??= Brand::firstOrCreate(['name' => $brandName])->id;
+
                 $product = Product::create([
                     'product_code'        => sprintf('DCTE-%04d', $index + 1),
                     'name'                => trim((string) $row['name']),
-                    'category_id'         => Category::firstOrCreate(['name' => $categoryName])->id,
-                    'brand_id'            => Brand::firstOrCreate(['name' => $brandName])->id,
+                    'category_id'         => $categoryId,
+                    'brand_id'            => $brandId,
                     'model'               => $model,
                     'condition'           => $condition,
                     'barcode'             => null,

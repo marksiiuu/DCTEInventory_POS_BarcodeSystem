@@ -2,9 +2,9 @@
 namespace Database\Seeders;
 
 use App\Http\Controllers\UserController;
-use App\Models\User;
+use App\Models\{Product, User};
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\{DB, Hash};
 use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
@@ -15,14 +15,20 @@ class DatabaseSeeder extends Seeder
             Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
         }
 
-        $user = User::create([
-            'name'     => 'Dave',
-            'username' => 'dave',
-            'email'    => 'dave@gmail.com',
-            'password' => Hash::make('password'),
-        ]);
-        $user->assignRole('Admin');
+        $user = User::firstOrCreate(
+            ['username' => 'dave'],
+            [
+                'name'     => 'Dave',
+                'email'    => 'dave@gmail.com',
+                'password' => Hash::make('password'),
+            ]
+        );
+        if (! $user->hasRole('Admin')) {
+            $user->assignRole('Admin');
+        }
 
-        $this->call(InventorySeeder::class);
+        if (Product::withTrashed()->count() === 0 || DB::table('sale_items')->count() === 0) {
+            $this->call(InventorySeeder::class);
+        }
     }
 }
