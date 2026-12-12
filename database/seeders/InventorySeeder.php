@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\{Brand, Category, Product, ProductBarcode, ProductSerial, StockMovement, User};
+use App\Models\{Brand, Category, Product, ProductBarcode, StockMovement, User};
 use App\Services\StockService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\{DB, Storage};
@@ -19,7 +19,6 @@ class InventorySeeder extends Seeder
         DB::transaction(function () use ($items, $stock, $userId) {
             if (DB::table('sale_items')->count() === 0) {
                 ProductBarcode::query()->delete();
-                ProductSerial::query()->delete();
                 StockMovement::query()->delete();
                 Product::withTrashed()->forceDelete();
                 Category::query()->delete();

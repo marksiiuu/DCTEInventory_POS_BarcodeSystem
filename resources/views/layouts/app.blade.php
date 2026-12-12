@@ -14,14 +14,42 @@
       position: sticky;
       top: 0;
       overflow-y: auto;
+      overflow-x: hidden;
       background: linear-gradient(180deg, #0f172a 0%, #131b31 100%);
       border-right: 1px solid rgba(255, 255, 255, 0.06);
-      transition: margin .22s ease, transform .22s ease;
+      transition: width .22s ease, transform .22s ease;
       display: flex;
       flex-direction: column;
       z-index: 1040;
     }
-    .sidebar.collapsed { margin-left: -264px; }
+    .sidebar.collapsed {
+      width: 74px;
+    }
+    .sidebar.collapsed .sidebar-brand {
+      justify-content: center;
+      padding: 1rem .5rem;
+    }
+    .sidebar.collapsed .sidebar-brand-text,
+    .sidebar.collapsed .sidebar-section,
+    .sidebar.collapsed a.nav-item-link span,
+    .sidebar.collapsed .sidebar-footer span {
+      display: none;
+    }
+    .sidebar.collapsed a.nav-item-link {
+      justify-content: center;
+      width: 48px;
+      height: 44px;
+      padding: 0;
+      margin: 4px auto;
+    }
+    .sidebar.collapsed a.nav-item-link i {
+      font-size: 1.15rem;
+      margin: 0;
+    }
+    .sidebar.collapsed .sidebar-footer {
+      justify-content: center;
+      padding: .9rem .5rem;
+    }
     @media (max-width: 991.98px) {
       .sidebar {
         position: fixed;
@@ -33,7 +61,30 @@
         transform: translateX(0);
         box-shadow: 0 12px 32px rgba(15, 23, 42, 0.35);
       }
-      .sidebar.collapsed { margin-left: 0; }
+      .sidebar.collapsed {
+        width: 264px;
+      }
+      .sidebar.collapsed .sidebar-brand {
+        justify-content: flex-start;
+        padding: 1.15rem 1.25rem 1rem;
+      }
+      .sidebar.collapsed .sidebar-brand-text,
+      .sidebar.collapsed .sidebar-section,
+      .sidebar.collapsed a.nav-item-link span,
+      .sidebar.collapsed .sidebar-footer span {
+        display: initial;
+      }
+      .sidebar.collapsed a.nav-item-link {
+        justify-content: flex-start;
+        width: auto;
+        height: auto;
+        padding: .58rem 1rem;
+        margin: 2px 12px;
+      }
+      .sidebar.collapsed .sidebar-footer {
+        justify-content: flex-start;
+        padding: .9rem 1.25rem;
+      }
     }
     .sidebar-brand {
       display: flex;
@@ -219,38 +270,38 @@
 <body>
 <div class="d-flex">
   <nav id="sidebar" class="sidebar flex-shrink-0">
-    <a href="{{ route('dashboard') }}" class="sidebar-brand">
+    <a href="{{ route('dashboard') }}" class="sidebar-brand" title="DCTE Dashboard">
       <div class="sidebar-brand-icon">
         <img src="{{ asset('images/dcte-logo.png') }}" alt="DCTE Logo" style="width: 100%; height: 100%; object-fit: contain;">
       </div>
-      <div>
+      <div class="sidebar-brand-text">
         <div class="sidebar-brand-title">DCTE</div>
         <div class="sidebar-brand-sub">Inventory · POS</div>
       </div>
     </a>
 
     <div class="sidebar-section">Overview</div>
-    <a href="{{ route('dashboard') }}" class="nav-item-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+    <a href="{{ route('dashboard') }}" title="Dashboard" class="nav-item-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
       <i class="bi bi-speedometer2"></i><span>Dashboard</span>
     </a>
 
     @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Inventory Staff']))
       <div class="sidebar-section">Inventory</div>
-      <a href="{{ route('products.index') }}" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit', 'categories.*', 'brands.*') ? 'active' : '' }}">
+      <a href="{{ route('products.index') }}" title="Inventory Management" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit', 'categories.*', 'brands.*') ? 'active' : '' }}">
         <i class="bi bi-box-seam"></i><span>Inventory Management</span>
       </a>
-      <a href="{{ route('products.create') }}" class="nav-item-link {{ request()->routeIs('products.create') ? 'active' : '' }}">
+      <a href="{{ route('products.create') }}" title="Product Registration" class="nav-item-link {{ request()->routeIs('products.create') ? 'active' : '' }}">
         <i class="bi bi-plus-square"></i><span>Product Registration</span>
       </a>
-      <a href="{{ route('barcode.index') }}" class="nav-item-link {{ request()->routeIs('barcode.*') ? 'active' : '' }}">
+      <a href="{{ route('barcode.index') }}" title="Barcode Scanner" class="nav-item-link {{ request()->routeIs('barcode.*') ? 'active' : '' }}">
         <i class="bi bi-upc-scan"></i><span>Barcode Scanner</span>
       </a>
-      <a href="{{ route('stock.index') }}" class="nav-item-link {{ request()->routeIs('stock.*') ? 'active' : '' }}">
+      <a href="{{ route('stock.index') }}" title="Stock Management" class="nav-item-link {{ request()->routeIs('stock.*') ? 'active' : '' }}">
         <i class="bi bi-arrow-left-right"></i><span>Stock Management</span>
       </a>
     @else
       <div class="sidebar-section">Scanner</div>
-      <a href="{{ route('barcode.index') }}" class="nav-item-link {{ request()->routeIs('barcode.*') ? 'active' : '' }}">
+      <a href="{{ route('barcode.index') }}" title="Barcode Scanner" class="nav-item-link {{ request()->routeIs('barcode.*') ? 'active' : '' }}">
         <i class="bi bi-upc-scan"></i><span>Barcode Scanner</span>
       </a>
     @endif
@@ -258,20 +309,20 @@
     @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Cashier', 'Inventory Staff']))
       <div class="sidebar-section">Sales &amp; Reports</div>
       @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Cashier']))
-        <a href="{{ route('pos.index') }}" class="nav-item-link {{ request()->routeIs('pos.*') ? 'active' : '' }}">
+        <a href="{{ route('pos.index') }}" title="Point of Sale (POS)" class="nav-item-link {{ request()->routeIs('pos.*') ? 'active' : '' }}">
           <i class="bi bi-cart3"></i><span>Point of Sale (POS)</span>
         </a>
-        <a href="{{ route('sales.index') }}" class="nav-item-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
+        <a href="{{ route('sales.index') }}" title="Sales Transactions" class="nav-item-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
           <i class="bi bi-receipt"></i><span>Sales Transactions</span>
         </a>
       @endif
       @if(auth()->user()?->hasAnyRole(['Admin', 'Manager']))
-        <a href="{{ route('reports.sales') }}" class="nav-item-link {{ request()->routeIs('reports.sales') ? 'active' : '' }}">
+        <a href="{{ route('reports.sales') }}" title="Sales Reports" class="nav-item-link {{ request()->routeIs('reports.sales') ? 'active' : '' }}">
           <i class="bi bi-graph-up"></i><span>Sales Reports</span>
         </a>
       @endif
       @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Inventory Staff']))
-        <a href="{{ route('reports.inventory') }}" class="nav-item-link {{ request()->routeIs('reports.inventory') ? 'active' : '' }}">
+        <a href="{{ route('reports.inventory') }}" title="Inventory Reports" class="nav-item-link {{ request()->routeIs('reports.inventory') ? 'active' : '' }}">
           <i class="bi bi-clipboard-data"></i><span>Inventory Reports</span>
         </a>
       @endif
@@ -279,13 +330,13 @@
 
     @if(auth()->user()?->hasRole('Admin'))
       <div class="sidebar-section">Administration</div>
-      <a href="{{ route('audit-logs.index') }}" class="nav-item-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
+      <a href="{{ route('audit-logs.index') }}" title="Audit Logs" class="nav-item-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
         <i class="bi bi-journal-text"></i><span>Audit Logs</span>
       </a>
-      <a href="{{ route('users.index') }}" class="nav-item-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
+      <a href="{{ route('users.index') }}" title="User Management" class="nav-item-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
         <i class="bi bi-people"></i><span>User Management</span>
       </a>
-      <a href="{{ route('settings.index') }}" class="nav-item-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
+      <a href="{{ route('settings.index') }}" title="Settings" class="nav-item-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
         <i class="bi bi-gear"></i><span>Settings</span>
       </a>
     @endif
@@ -293,15 +344,22 @@
     @php
       $activeBranch = \App\Models\Setting::getValue('branch_name') ?: \App\Models\Setting::getValue('company_name', 'DCTE System');
     @endphp
-    <div class="sidebar-footer d-flex align-items-center gap-2">
+    <div class="sidebar-footer d-flex align-items-center gap-2" title="{{ $activeBranch }}">
       <i class="bi bi-shop text-secondary"></i>
-      <span class="text-truncate" title="{{ $activeBranch }}">{{ $activeBranch }}</span>
+      <span class="text-truncate">{{ $activeBranch }}</span>
     </div>
   </nav>
+  <script>
+    try {
+      if (window.innerWidth >= 992 && localStorage.getItem('dcte_sidebar_collapsed') === '1') {
+        document.getElementById('sidebar')?.classList.add('collapsed');
+      }
+    } catch (_) {}
+  </script>
 
   <div class="flex-grow-1" style="min-width:0">
     <header class="topbar px-4 py-2 d-flex justify-content-between align-items-center sticky-top">
-      <button type="button" class="topbar-toggle" onclick="(function(sb){ window.innerWidth < 992 ? sb.classList.toggle('mobile-open') : sb.classList.toggle('collapsed'); })(document.getElementById('sidebar'))" aria-label="Toggle navigation">
+      <button type="button" id="sidebarToggleBtn" class="topbar-toggle" onclick="(function(sb){ if (window.innerWidth < 992) { sb.classList.toggle('mobile-open'); } else { const collapsed = sb.classList.toggle('collapsed'); try { localStorage.setItem('dcte_sidebar_collapsed', collapsed ? '1' : '0'); } catch (_) {} } })(document.getElementById('sidebar'))" aria-label="Toggle navigation" title="Collapse / expand sidebar">
         <i class="bi bi-list fs-5"></i>
       </button>
       <div class="dropdown">
@@ -314,7 +372,10 @@
         <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 mt-2" style="min-width: 210px;">
           <li class="px-3 py-2 border-bottom">
             <div class="fw-semibold small text-dark">{{ auth()->user()->name }}</div>
-            <div class="text-muted" style="font-size: .74rem;">{{ auth()->user()->email }}</div>
+            <div class="text-muted font-monospace" style="font-size: .74rem;">{{ '@' . auth()->user()->username }}</div>
+            @if(auth()->user()->email)
+              <div class="text-muted" style="font-size: .72rem;">{{ auth()->user()->email }}</div>
+            @endif
           </li>
           <li><a class="dropdown-item py-2 small" href="{{ route('profile.edit') }}"><i class="bi bi-person me-2"></i>Profile</a></li>
           <li><hr class="dropdown-divider my-1"></li>

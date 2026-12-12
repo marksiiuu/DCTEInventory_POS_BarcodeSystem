@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -79,6 +80,23 @@ class ReportController extends Controller
             ->groupBy('payment_method')
             ->get();
 
+        if ($r->query('export') === 'pdf') {
+            $settings = Setting::allKeyed();
+            $pdf = Pdf::loadView('reports.pdf.sales', [
+                'from' => $from,
+                'to' => $to,
+                'currency' => $currency,
+                'kpis' => $kpis,
+                'dailySales' => $dailySales,
+                'topProducts' => $topProducts,
+                'paymentBreakdown' => $paymentBreakdown,
+                'companyName' => $settings['company_name'] ?? 'DCTE',
+                'branchName' => $settings['branch_name'] ?? '',
+            ])->setPaper('a4', 'portrait');
+
+            return $pdf->download("sales-report-{$from}-to-{$to}.pdf");
+        }
+
         return view('reports.sales', compact('from', 'to', 'currency', 'kpis', 'dailySales', 'topProducts', 'paymentBreakdown'));
     }
 
@@ -125,10 +143,25 @@ class ReportController extends Controller
             ];
         });
 
-        $restockAlerts = Product::needsRestock()
+        if ($r->query('export') === 'pdf') {
+            $settings = Setting::allKeyed();
+            $pdf = Pdf::loadView('reports.pdf.inventory', [
+                'currency' => $currency,
+                'products' => $products,
+                'kpis' => $kpis,
+                'categoryBreakdown' => $categoryBreakdown,
+                'companyName' => $settings['company_name'] ?? 'DCTE',
+                'branchName' => $settings['branch_name'] ?? '',
+            ])->setPaper('a4', 'landscape');
+
+            return $pdf->download('inventory-report-' . now()->format('Y-m-d') . '.pdf');
+        }
+
+        $restockAlerts = Product::with('category')
+            ->needsRestock()
             ->orderBy('quantity')
             ->orderBy('name')
-            ->paginate(12)
+            ->paginate(10)
             ->withQueryString();
 
         return view('reports.inventory', compact('currency', 'products', 'kpis', 'categoryBreakdown', 'restockAlerts'));

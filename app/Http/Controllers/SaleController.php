@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
-use App\Models\ProductSerial;
 use App\Models\Sale;
 use App\Models\Setting;
 use App\Services\StockService;
@@ -71,12 +70,6 @@ class SaleController extends Controller
                     null,
                     true
                 );
-
-                if ($item->serial_number) {
-                    ProductSerial::where('product_id', $item->product_id)
-                        ->where('serial_number', $item->serial_number)
-                        ->update(['status' => 'in_stock']);
-                }
             }
 
             $locked->update([

@@ -18,7 +18,7 @@
   <label class="form-label small fw-semibold mb-1">Scan to add stock</label>
   <div class="input-group">
     <span class="input-group-text bg-white"><i class="bi bi-upc-scan text-primary"></i></span>
-    <input name="code" class="form-control" placeholder="Scan a barcode, or type a product ID or serial number, then press Enter" autocomplete="off" autofocus>
+    <input name="code" class="form-control" placeholder="Scan a barcode or type a product ID, then press Enter" autocomplete="off" autofocus>
     <button type="submit" class="btn btn-dcte px-3">Find product</button>
   </div>
 </form>
@@ -27,7 +27,7 @@
   <div class="row g-2 align-items-end">
     <div class="col-12 col-md-4">
       <label class="form-label small fw-semibold mb-1">Search</label>
-      <input name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Product, code, barcode, serial, or ref...">
+      <input name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Product, code, barcode, or ref...">
     </div>
     <div class="col-6 col-md-2">
       <label class="form-label small fw-semibold mb-1">Movement Type</label>

@@ -15,7 +15,6 @@ class BarcodeController extends Controller
     {
         $code = trim((string) $r->query('code', ''));
         $product = null;
-        $matchedSerial = null;
         $matchedBarcode = null;
         $detectedType = null;
         $detectedTypeLabel = null;
@@ -23,9 +22,9 @@ class BarcodeController extends Controller
         if ($code !== '') {
             $detectedType = BarcodeService::detectType($code);
             $detectedTypeLabel = BarcodeService::labelFor($detectedType);
-            [$product, $matchedSerial, $matchedBarcode] = Product::resolveScannedCode(
+            [$product, $matchedBarcode] = Product::resolveScannedCode(
                 $code,
-                ['category', 'brand', 'barcodes', 'serials', 'movements.user']
+                ['category', 'brand', 'barcodes', 'movements.user']
             );
         }
 
@@ -39,7 +38,6 @@ class BarcodeController extends Controller
         return view('barcode.index', compact(
             'code',
             'product',
-            'matchedSerial',
             'matchedBarcode',
             'detectedType',
             'detectedTypeLabel',
@@ -52,12 +50,12 @@ class BarcodeController extends Controller
     {
         $code = trim((string) $r->query('code', ''));
         if ($code === '') {
-            return response()->json(['found' => false, 'message' => 'Enter a barcode or serial number.'], 422);
+            return response()->json(['found' => false, 'message' => 'Enter a barcode or product code.'], 422);
         }
 
         $detectedType = BarcodeService::detectType($code);
 
-        [$product, $matchedSerial, $matchedBarcode] = Product::resolveScannedCode(
+        [$product, $matchedBarcode] = Product::resolveScannedCode(
             $code,
             ['category', 'brand', 'barcodes']
         );
@@ -67,7 +65,7 @@ class BarcodeController extends Controller
                 'found' => false,
                 'detected_type' => $detectedType,
                 'detected_type_label' => BarcodeService::labelFor($detectedType),
-                'message' => "No product or serial matched \"{$code}\".",
+                'message' => "No product matched \"{$code}\".",
             ], 404);
         }
 
@@ -75,7 +73,6 @@ class BarcodeController extends Controller
             'found' => true,
             'detected_type' => $detectedType,
             'detected_type_label' => BarcodeService::labelFor($detectedType),
-            'matched_serial' => $matchedSerial?->serial_number,
             'matched_barcode' => $matchedBarcode ? [
                 'barcode' => $matchedBarcode->barcode,
                 'type' => $matchedBarcode->type,
@@ -104,7 +101,6 @@ class BarcodeController extends Controller
                 'stock_status' => $product->stock_status,
                 'status_badge' => $product->status_badge,
                 'show_url' => route('products.show', $product),
-                'available_serials' => $product->serials()->where('status', 'in_stock')->pluck('serial_number'),
             ],
         ]);
     }

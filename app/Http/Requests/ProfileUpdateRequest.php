@@ -18,8 +18,16 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => [
+            'username' => [
                 'required',
+                'string',
+                'lowercase',
+                'max:60',
+                'regex:/^[a-z0-9._-]+$/',
+                Rule::unique(User::class)->ignore($this->user()->id),
+            ],
+            'email' => [
+                'nullable',
                 'string',
                 'lowercase',
                 'email',

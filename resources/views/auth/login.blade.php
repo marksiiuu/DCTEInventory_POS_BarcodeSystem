@@ -11,8 +11,9 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        <style>[x-cloak] { display: none !important; }</style>
     </head>
-    <body class="font-sans text-slate-900 antialiased bg-white">
+    <body x-data="{ forgotModalOpen: false }" @keydown.escape.window="forgotModalOpen = false" class="font-sans text-slate-900 antialiased bg-white">
         <div class="min-h-screen flex flex-col lg:flex-row">
             <!-- Left Panel: DCTE Brand & Theme -->
             <div
@@ -51,7 +52,7 @@
                     </h1>
 
                     <p class="mt-4 text-sm sm:text-base text-white/85 leading-relaxed">
-                        Manage stock levels, scan product barcodes, track serial numbers, and monitor daily movements from one unified workspace.
+                        Manage stock levels, scan product barcodes, and monitor daily movements from one unified workspace.
                     </p>
 
                     <!-- Feature Highlights -->
@@ -63,8 +64,8 @@
                                 </svg>
                             </div>
                             <div>
-                                <p class="text-sm font-semibold">Instant Barcode &amp; Serial Lookup</p>
-                                <p class="text-xs text-white/75">Scan items in seconds for stock-in, stock-out, and counts.</p>
+                                <p class="text-sm font-semibold">Instant Barcode &amp; Product Lookup</p>
+                                <p class="text-xs text-white/75">Scan items in seconds for POS, stock-in, stock-out, and counts.</p>
                             </div>
                         </div>
 
@@ -111,30 +112,30 @@
                         <form method="POST" action="{{ route('login') }}" class="mt-7 space-y-5">
                             @csrf
 
-                            <!-- Email Address -->
+                            <!-- Username -->
                             <div>
-                                <label for="email" class="block text-sm font-semibold text-slate-700">
-                                    {{ __('Email Address') }}
+                                <label for="username" class="block text-sm font-semibold text-slate-700">
+                                    {{ __('Username') }}
                                 </label>
                                 <div class="relative mt-1.5">
                                     <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
                                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                         </svg>
                                     </div>
                                     <input
-                                        id="email"
-                                        type="email"
-                                        name="email"
-                                        value="{{ old('email') }}"
+                                        id="username"
+                                        type="text"
+                                        name="username"
+                                        value="{{ old('username', $rememberedUsername ?? '') }}"
                                         required
                                         autofocus
                                         autocomplete="username"
-                                        placeholder="you@dcte.com"
+                                        placeholder="Enter your username"
                                         class="block w-full rounded-xl border-slate-200 bg-slate-50/70 pl-11 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 transition focus:border-[#D82197] focus:bg-white focus:ring-2 focus:ring-[#D82197]/20"
                                     />
                                 </div>
-                                <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                                <x-input-error :messages="$errors->get('username')" class="mt-2" />
                             </div>
 
                             <!-- Password -->
@@ -173,29 +174,28 @@
                                     </button>
                                 </div>
                                 <x-input-error :messages="$errors->get('password')" class="mt-2" />
-                                @if (Route::has('password.request'))
-                                    <div class="mt-2 flex justify-end">
-                                        <a
-                                            href="{{ route('password.request') }}"
-                                            class="text-xs font-semibold text-[#9D2BBD] hover:text-[#D82197] transition"
-                                        >
-                                            {{ __('Forgot password?') }}
-                                        </a>
-                                    </div>
-                                @endif
                             </div>
 
-                            <!-- Remember Me -->
+                            <!-- Remember Me & Forgot Password -->
                             <div class="flex items-center justify-between pt-1">
                                 <label for="remember_me" class="inline-flex items-center cursor-pointer">
                                     <input
                                         id="remember_me"
                                         type="checkbox"
                                         name="remember"
+                                        value="1"
+                                        @checked(old('remember') || filled($rememberedUsername ?? null))
                                         class="h-4 w-4 rounded border-slate-300 text-[#D82197] focus:ring-[#D82197]/30"
                                     />
                                     <span class="ms-2.5 text-sm text-slate-600">{{ __('Remember me') }}</span>
                                 </label>
+                                <button
+                                    type="button"
+                                    @click="forgotModalOpen = true"
+                                    class="text-xs font-semibold text-[#9D2BBD] hover:text-[#D82197] transition focus:outline-none"
+                                >
+                                    {{ __('Forgot password?') }}
+                                </button>
                             </div>
 
                             <!-- Submit Button -->
@@ -215,6 +215,61 @@
                     <p class="mt-6 text-center text-xs text-slate-400 lg:hidden">
                         &copy; {{ date('Y') }} DCTE. All rights reserved.
                     </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin-only Password Reset Info Modal -->
+        <div
+            x-show="forgotModalOpen"
+            x-cloak
+            x-transition.opacity.duration.150ms
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forgotModalTitle"
+            @click.self="forgotModalOpen = false"
+        >
+            <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fuchsia-50 text-[#9D2BBD]">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                            </svg>
+                        </div>
+                        <h3 id="forgotModalTitle" class="text-base font-bold text-slate-900">
+                            {{ __('Forgot Password?') }}
+                        </h3>
+                    </div>
+                    <button
+                        type="button"
+                        @click="forgotModalOpen = false"
+                        class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus:outline-none"
+                        aria-label="Close"
+                    >
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <p class="mt-4 text-sm text-slate-600 leading-relaxed">
+                    {{ __('Need a password reset? Contact an Admin.') }}
+                </p>
+                <p class="mt-1.5 text-xs text-slate-500 leading-relaxed">
+                    {{ __('For security, only administrators can reset account passwords from User Management.') }}
+                </p>
+
+                <div class="mt-6 flex justify-end">
+                    <button
+                        type="button"
+                        @click="forgotModalOpen = false"
+                        class="inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[#D82197] focus:ring-offset-2"
+                        style="background: linear-gradient(135deg, #D82197 0%, #9D2BBD 52%, #64A1E1 100%);"
+                    >
+                        {{ __('OK, Got it') }}
+                    </button>
                 </div>
             </div>
         </div>

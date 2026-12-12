@@ -47,7 +47,6 @@ class Product extends Model
     public function category() { return $this->belongsTo(Category::class); }
     public function brand()    { return $this->belongsTo(Brand::class); }
     public function barcodes()  { return $this->hasMany(ProductBarcode::class)->orderByDesc('is_primary')->orderBy('id'); }
-    public function serials()   { return $this->hasMany(ProductSerial::class); }
     public function movements() { return $this->hasMany(StockMovement::class)->latest()->latest('id'); }
     public function saleItems() { return $this->hasMany(SaleItem::class); }
 
@@ -90,21 +89,13 @@ class Product extends Model
     }
 
     /**
-     * Resolve a scanned barcode, product code, or serial number to [?Product, ?ProductSerial, ?ProductBarcode].
+     * Resolve a scanned barcode or product code to [?Product, ?ProductBarcode].
      */
     public static function resolveScannedCode(string $code, array $with = []): array
     {
         $code = trim($code);
         if ($code === '') {
-            return [null, null, null];
-        }
-
-        $serial = ProductSerial::with('product')->where('serial_number', $code)->first();
-        if ($serial?->product) {
-            if ($with !== []) {
-                $serial->product->loadMissing($with);
-            }
-            return [$serial->product, $serial, null];
+            return [null, null];
         }
 
         $barcodeRow = ProductBarcode::with('product')->where('barcode', $code)->first();
@@ -112,14 +103,14 @@ class Product extends Model
             if ($with !== []) {
                 $barcodeRow->product->loadMissing($with);
             }
-            return [$barcodeRow->product, null, $barcodeRow];
+            return [$barcodeRow->product, $barcodeRow];
         }
 
         $product = self::with($with)
             ->where(fn (Builder $q) => $q->where('barcode', $code)->orWhere('product_code', $code))
             ->first();
         if ($product) {
-            return [$product, null, null];
+            return [$product, null];
         }
 
         $fallbacks = array_slice(BarcodeService::lookupCandidates($code), 1);
@@ -129,16 +120,16 @@ class Product extends Model
                 if ($with !== []) {
                     $barcodeRow->product->loadMissing($with);
                 }
-                return [$barcodeRow->product, null, $barcodeRow];
+                return [$barcodeRow->product, $barcodeRow];
             }
 
             $product = self::with($with)->whereIn('barcode', $fallbacks)->first();
             if ($product) {
-                return [$product, null, null];
+                return [$product, null];
             }
         }
 
-        return [null, null, null];
+        return [null, null];
     }
 
     public function getPrimaryBarcodeTypeAttribute(): string
@@ -218,7 +209,6 @@ class Product extends Model
             ->orWhere('model', 'like', "%$term%")
             ->orWhereHas('brand', fn ($br) => $br->where('name', 'like', "%$term%"))
             ->orWhereHas('barcodes', fn ($b) => $b->where('barcode', 'like', "%$term%"))
-            ->orWhereHas('serials', fn ($s) => $s->where('serial_number', 'like', "%$term%"))
         ) : $q;
     }
 }

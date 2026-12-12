@@ -31,8 +31,6 @@ Route::middleware('auth')->group(function () {
         Route::resource('inventory', ProductController::class)
             ->parameters(['inventory' => 'product'])
             ->names('products');
-        Route::post('/inventory/{product}/serials', [ProductController::class, 'storeSerial'])
-            ->name('products.serials.store');
         Route::post('/inventory/{product}/barcodes', [ProductController::class, 'storeBarcode'])
             ->name('products.barcodes.store');
         Route::patch('/inventory/{product}/barcodes/{barcode}/primary', [ProductController::class, 'makePrimaryBarcode'])

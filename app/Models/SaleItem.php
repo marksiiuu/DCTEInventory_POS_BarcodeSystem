@@ -14,7 +14,6 @@ class SaleItem extends Model
         'quantity',
         'unit_price',
         'subtotal',
-        'serial_number',
     ];
 
     protected $casts = [

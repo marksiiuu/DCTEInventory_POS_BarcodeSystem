@@ -24,7 +24,7 @@
 <form id="inventoryFilterForm" class="card card-body mb-3" method="GET">
   <div class="row g-2 align-items-center">
     <div class="col-12 col-xl-3">
-      <input id="inventorySearchInput" data-usb-scanner="1" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Search or scan barcode, code, serial...">
+      <input id="inventorySearchInput" data-usb-scanner="1" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Search or scan barcode, product code...">
     </div>
     <div class="col-6 col-md-3 col-xl-2">
       <select name="category" class="form-select form-select-sm"><option value="">All Categories</option>
@@ -78,7 +78,7 @@
         <tr>
           <th><a href="{{ $sortLink('product_code') }}" class="text-dark text-decoration-none">Product ID</a></th>
           <th><a href="{{ $sortLink('name') }}" class="text-dark text-decoration-none">Product</a></th>
-          <th>Category</th><th>Serials</th><th>Barcodes</th>
+          <th>Category</th><th>Barcodes</th>
           <th class="text-end"><a href="{{ $sortLink('quantity') }}" class="text-dark text-decoration-none">Qty</a></th>
           <th class="text-end"><a href="{{ $sortLink('selling_price') }}" class="text-dark text-decoration-none">Selling</a></th>
           <th><a href="{{ $sortLink('created_at') }}" class="text-dark text-decoration-none">Added</a></th>
@@ -105,14 +105,6 @@
             </div>
           </td>
           <td class="small text-nowrap">{{ $p->category->name }}</td>
-          <td class="small text-nowrap">
-            @if(!$isArchived)
-              <a href="{{ route('products.show',$p) }}#serials" class="text-decoration-none">{{ $p->serials->first()?->serial_number ?? '—' }}
-                @if($p->serials->count()>1)<span class="badge bg-secondary">+{{ $p->serials->count()-1 }}</span>@endif</a>
-            @else
-              {{ $p->serials->first()?->serial_number ?? '—' }}
-            @endif
-          </td>
           <td class="text-nowrap">
             @if(filled($p->barcode))
               <code>{{ $p->barcode }}</code>
@@ -165,7 +157,7 @@
           </td>
         </tr>
       @empty
-        <tr><td colspan="10" class="text-center text-muted py-4">{{ $isArchived ? 'No archived products.' : 'No products found.' }}</td></tr>
+        <tr><td colspan="9" class="text-center text-muted py-4">{{ $isArchived ? 'No archived products.' : 'No products found.' }}</td></tr>
       @endforelse
       </tbody>
     </table>

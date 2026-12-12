@@ -4,8 +4,8 @@
 @section('content')
 <div class="page-header">
   <div>
-    <h4 class="page-title">Barcode &amp; Serial Scanner</h4>
-    <span class="page-subtitle">Scan a USB/Bluetooth barcode or enter a product code / serial number</span>
+    <h4 class="page-title">Barcode Scanner</h4>
+    <span class="page-subtitle">Scan a USB/Bluetooth barcode or enter a product code</span>
   </div>
   @if(auth()->user()?->hasAnyRole(['Admin', 'Manager', 'Cashier']))
     <a href="{{ route('pos.index') }}" class="btn btn-sm btn-dcte">
@@ -24,7 +24,7 @@
           name="code"
           value="{{ $code }}"
           class="form-control"
-          placeholder="Scan or type barcode (e.g. 4710001000011), DCTE-0001, or serial number..."
+          placeholder="Scan or type barcode (e.g. 4710001000011) or product ID (e.g. DCTE-0001)..."
           autofocus
           autocomplete="off"
         >
@@ -51,7 +51,7 @@
   <div class="alert alert-warning d-flex align-items-center gap-2">
     <i class="bi bi-exclamation-triangle-fill fs-5"></i>
     <div>
-      No product or serial number matched <strong>{{ $code }}</strong>
+      No product matched <strong>{{ $code }}</strong>
       @if($detectedTypeLabel)
         <span class="badge text-bg-{{ \App\Services\BarcodeService::badgeFor($detectedType) }}">{{ $detectedTypeLabel }}</span>
       @endif
@@ -99,13 +99,6 @@
             @if($matchedBarcode && $matchedBarcode->barcode !== $product->barcode)
               <span class="text-muted">· Matched secondary barcode</span>
             @endif
-          </div>
-        @endif
-
-        @if($matchedSerial)
-          <div class="alert alert-info py-2 px-3 small mb-3">
-            <i class="bi bi-cpu me-1"></i> Matched Serial: <strong>{{ $matchedSerial->serial_number }}</strong>
-            (Status: <span class="text-uppercase fw-semibold">{{ $matchedSerial->status }}</span>)
           </div>
         @endif
 

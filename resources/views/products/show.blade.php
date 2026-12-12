@@ -64,31 +64,11 @@
 </div>
 
 <ul class="nav nav-tabs">
-  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#serials">Serial Numbers ({{ $product->serials->count() }})</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#barcodes">Barcodes ({{ $product->barcodes->count() }})</button></li>
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#barcodes">Barcodes ({{ $product->barcodes->count() }})</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#history">Stock History</button></li>
 </ul>
 <div class="tab-content card card-body border-top-0 rounded-top-0">
-  <div class="tab-pane fade show active" id="serials">
-    <form method="POST" action="{{ route('products.serials.store', $product) }}" class="row g-2 align-items-start mb-3">
-      @csrf
-      <div class="col-sm-8 col-md-6">
-        <div class="input-group input-group-sm">
-          <span class="input-group-text"><i class="bi bi-upc"></i></span>
-          <input type="text" name="serial_number" value="{{ old('serial_number') }}" class="form-control @error('serial_number') is-invalid @enderror" placeholder="Add serial number..." autocomplete="off" required>
-          <button class="btn btn-primary">Add Serial</button>
-        </div>
-        @error('serial_number')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
-      </div>
-    </form>
-
-    <table class="table table-sm mb-0"><thead><tr><th>Serial Number</th><th>Status</th><th>Registered</th></tr></thead>
-    @forelse($product->serials as $s)
-      <tr><td><code>{{ $s->serial_number }}</code></td><td>{{ ucfirst(str_replace('_',' ',$s->status)) }}</td><td>{{ $s->created_at->format('M d, Y') }}</td></tr>
-    @empty<tr><td colspan="3" class="text-muted">No serial numbers recorded.</td></tr>@endforelse
-    </table>
-  </div>
-  <div class="tab-pane fade" id="barcodes">
+  <div class="tab-pane fade show active" id="barcodes">
     <form method="POST" action="{{ route('products.barcodes.store', $product) }}" class="row g-2 align-items-start mb-3">
       @csrf
       <div class="col-sm-8 col-md-6">

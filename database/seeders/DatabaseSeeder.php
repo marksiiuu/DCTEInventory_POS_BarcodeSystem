@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
 
         $user = User::create([
             'name'     => 'Dave',
+            'username' => 'dave',
             'email'    => 'dave@gmail.com',
             'password' => Hash::make('password'),
         ]);

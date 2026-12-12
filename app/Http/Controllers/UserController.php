@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
@@ -26,6 +27,7 @@ class UserController extends Controller
         $users = User::with('roles')
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$r->q}%")
+                ->orWhere('username', 'like', "%{$r->q}%")
                 ->orWhere('email', 'like', "%{$r->q}%")))
             ->when($r->filled('role'), fn ($q) => $q->role($r->role))
             ->orderBy('name')
@@ -48,21 +50,28 @@ class UserController extends Controller
     {
         $this->ensureRolesExist();
 
+        $r->merge([
+            'username' => Str::lower(trim((string) $r->input('username', ''))),
+            'email' => filled($r->input('email')) ? Str::lower(trim((string) $r->input('email'))) : null,
+        ]);
+
         $data = $r->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', 'unique:users,username'],
+            'email' => ['nullable', 'string', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys(self::ROLES))],
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
         $user = User::create([
             'name' => $data['name'],
-            'email' => $data['email'],
+            'username' => $data['username'],
+            'email' => $data['email'] ?? null,
             'password' => Hash::make($data['password']),
         ]);
         $user->syncRoles([$data['role']]);
 
-        AuditLog::record('User Management', 'created', "Created {$data['role']} account for {$user->name} ({$user->email})");
+        AuditLog::record('User Management', 'created', "Created {$data['role']} account for {$user->name} (@{$user->username})");
 
         return redirect()->route('users.index')->with('success', "{$data['role']} {$user->name} created.");
     }
@@ -71,22 +80,29 @@ class UserController extends Controller
     {
         $this->ensureRolesExist();
 
+        $r->merge([
+            'username' => Str::lower(trim((string) $r->input('username', ''))),
+            'email' => filled($r->input('email')) ? Str::lower(trim((string) $r->input('email'))) : null,
+        ]);
+
         $data = $r->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'username' => ['required', 'string', 'max:60', 'regex:/^[a-zA-Z0-9._-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
+            'email' => ['nullable', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(array_keys(self::ROLES))],
             'password' => ['nullable', 'confirmed', Password::defaults()],
         ]);
 
         $user->name = $data['name'];
-        $user->email = $data['email'];
+        $user->username = $data['username'];
+        $user->email = $data['email'] ?? null;
         if (filled($data['password'] ?? null)) {
             $user->password = Hash::make($data['password']);
         }
         $user->save();
         $user->syncRoles([$data['role']]);
 
-        AuditLog::record('User Management', 'updated', "Updated {$user->name} ({$user->email}) — Role: {$data['role']}");
+        AuditLog::record('User Management', 'updated', "Updated {$user->name} (@{$user->username}) — Role: {$data['role']}");
 
         return redirect()->route('users.index')->with('success', "Employee {$user->name} updated ({$data['role']}).");
     }
@@ -97,7 +113,7 @@ class UserController extends Controller
             return redirect()->route('users.index')->with('error', 'You cannot delete your own active account.');
         }
 
-        $label = "{$user->name} ({$user->email})";
+        $label = "{$user->name} (@{$user->username})";
         $user->delete();
 
         AuditLog::record('User Management', 'deleted', "Deleted employee {$label}");

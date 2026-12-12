@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ProductSerial;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -112,13 +111,12 @@ class StockMovementTest extends TestCase
         ])->assertSessionHasErrors('product_id');
     }
 
-    public function test_scanner_lookup_finds_a_product_by_barcode_code_or_serial(): void
+    public function test_scanner_lookup_finds_a_product_by_barcode_or_code(): void
     {
         $product = $this->makeProduct();
-        ProductSerial::create(['product_id' => $product->id, 'serial_number' => 'SN-12345']);
         $expected = route('stock.create', ['product' => $product->id, 'type' => 'in']);
 
-        foreach ([$product->barcode, $product->product_code, 'SN-12345', "  {$product->barcode}  "] as $code) {
+        foreach ([$product->barcode, $product->product_code, "  {$product->barcode}  "] as $code) {
             $this->actingAs($this->user)->get('/stock/find?code=' . urlencode($code))->assertRedirect($expected);
         }
     }
@@ -187,13 +185,12 @@ class StockMovementTest extends TestCase
 
         $this->actingAs($this->user)->post('/inventory', [
             'name' => 'New CPU', 'category_id' => $category->id, 'brand_id' => $brand->id,
-            'model' => 'X1', 'barcode' => '9990001', 'serial_number' => 'SN-NEW-1',
+            'model' => 'X1', 'barcode' => '9990001',
             'selling_price' => 150, 'quantity' => 6,
         ])->assertRedirect('/inventory');
 
         $product = \App\Models\Product::where('barcode', '9990001')->firstOrFail();
         $this->assertSame(6, $product->quantity);
-        $this->assertSame('SN-NEW-1', $product->serials()->first()->serial_number);
 
         $m = $product->movements()->first();
         $this->assertSame('in', $m->type);

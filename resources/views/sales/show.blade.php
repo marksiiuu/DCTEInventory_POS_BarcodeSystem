@@ -84,7 +84,6 @@
               <div class="fw-semibold">{{ $item->product_name }}</div>
               <div class="text-muted small font-monospace">
                 {{ $item->product_code }}
-                @if($item->serial_number) · SN: {{ $item->serial_number }} @endif
               </div>
             </td>
             <td class="text-center">{{ $item->quantity }}</td>
@@ -139,7 +138,7 @@
         </div>
         <div class="modal-body">
           <p class="small text-muted">
-            Voiding this sale will restore all sold quantities back to inventory and mark any attached serial numbers as <strong>in stock</strong>.
+            Voiding this sale will restore all sold quantities back to inventory.
           </p>
           <label class="form-label small fw-semibold">Reason for Void / Return</label>
           <input name="void_reason" class="form-control" placeholder="e.g. Customer returned item, wrong item scanned..." required>

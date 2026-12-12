@@ -27,7 +27,7 @@ class ProductController extends Controller
         $isArchived = $r->status === 'archived';
 
         $products = ($isArchived ? Product::onlyTrashed() : Product::query())
-            ->with(['category', 'brand', 'barcodes', 'serials'])
+            ->with(['category', 'brand', 'barcodes'])
             ->search($r->q)
             ->when($r->category, fn ($q, $v) => $q->where('category_id', $v))
             ->when($r->brand,    fn ($q, $v) => $q->where('brand_id', $v))
@@ -79,7 +79,6 @@ class ProductController extends Controller
                 Rule::unique('product_barcodes', 'barcode'),
                 Rule::unique('products', 'barcode'),
             ],
-            'serial_number'  => 'nullable|string|max:100|unique:product_serials,serial_number',
             'selling_price'       => 'required|numeric|min:0',
             'quantity'            => 'required|integer|min:0',
             'low_stock_threshold' => 'nullable|integer|min:0',
@@ -88,7 +87,6 @@ class ProductController extends Controller
         ], [
             'barcodes.*.distinct' => 'Each barcode on a product must be different.',
             'barcodes.*.unique'  => 'This barcode (:input) is already assigned to another product.',
-            'serial_number.unique' => 'This serial number is already registered.',
         ]);
 
         $barcodes = BarcodeService::normalizeList($data['barcodes'] ?? []);
@@ -98,7 +96,7 @@ class ProductController extends Controller
             : (int) Setting::getValue('low_stock_threshold', 5);
 
         DB::transaction(function () use ($data, $barcodes, $imagePath, $threshold, $stock) {
-            $product = Product::create(Arr::except($data, ['serial_number', 'quantity', 'barcodes', 'image']) + [
+            $product = Product::create(Arr::except($data, ['quantity', 'barcodes', 'image']) + [
                 'product_code'        => $this->nextProductCode(),
                 'barcode'             => $barcodes[0] ?? null,
                 'image_path'          => $imagePath,
@@ -107,10 +105,6 @@ class ProductController extends Controller
             ]);
 
             $product->syncBarcodes($barcodes);
-
-            if (!empty($data['serial_number'])) {
-                $product->serials()->create(['serial_number' => $data['serial_number']]);
-            }
 
             // Initial stock is recorded as the first stock-in, like every other change.
             $stock->stockIn($product, (int) $data['quantity'], 'Initial stock', auth()->id());
@@ -127,28 +121,9 @@ class ProductController extends Controller
 
     public function show(Product $product)
     {
-        $product->load(['category','brand','barcodes','serials','movements.user']);
+        $product->load(['category','brand','barcodes','movements.user']);
         $currency = Setting::getValue('currency_symbol', '₱');
         return view('products.show', compact('product', 'currency'));
-    }
-
-    public function storeSerial(Request $r, Product $product)
-    {
-        $data = $r->validate([
-            'serial_number' => ['required', 'string', 'max:100', 'unique:product_serials,serial_number'],
-        ], [
-            'serial_number.unique' => 'This serial number is already registered.',
-        ]);
-
-        $serial = trim($data['serial_number']);
-        $product->serials()->create([
-            'serial_number' => $serial,
-            'status'        => 'in_stock',
-        ]);
-
-        return redirect()
-            ->route('products.show', $product)
-            ->with('success', "Serial number {$serial} registered.");
     }
 
     public function storeBarcode(Request $r, Product $product)
@@ -349,7 +324,6 @@ class ProductController extends Controller
 
         DB::transaction(function () use ($product) {
             $product->barcodes()->delete();
-            $product->serials()->delete();
             $product->forceDelete();
         });
 

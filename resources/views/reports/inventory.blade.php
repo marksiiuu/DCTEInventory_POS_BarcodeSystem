@@ -2,94 +2,151 @@
 @section('title', 'Inventory Reports')
 
 @section('content')
-<div class="page-header">
+<div class="page-header mb-4">
   <div>
     <h4 class="page-title">Inventory Reports</h4>
     <span class="page-subtitle">Stock valuation, category breakdown, and restock alerts</span>
   </div>
-  <a href="{{ route('reports.inventory', ['export' => 'csv']) }}" class="btn btn-sm btn-outline-success">
-    <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ route('reports.inventory', ['export' => 'csv']) }}" class="btn btn-sm btn-outline-success">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
+    </a>
+    <a href="{{ route('reports.inventory', ['export' => 'pdf']) }}" class="btn btn-sm btn-outline-danger">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+    </a>
+  </div>
 </div>
 
-<div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
-  <div class="col"><div class="card card-body h-100">
-    <small class="text-muted">Total SKUs</small>
-    <div class="fs-4 fw-bold">{{ number_format($kpis['total_skus']) }}</div>
-  </div></div>
-  <div class="col"><div class="card card-body h-100">
-    <small class="text-muted">Total Units</small>
-    <div class="fs-4 fw-bold">{{ number_format($kpis['total_units']) }}</div>
-  </div></div>
-  <div class="col"><div class="card card-body h-100">
-    <small class="text-muted">Retail Valuation</small>
-    <div class="fs-5 fw-bold text-primary">{{ $currency }}{{ number_format($kpis['retail_value'], 2) }}</div>
-  </div></div>
-  <div class="col"><div class="card card-body h-100">
-    <small class="text-muted">Low / Out of Stock</small>
-    <div class="fs-4 fw-bold text-danger">{{ number_format($kpis['low_or_out']) }}</div>
-  </div></div>
-</div>
-
-<div class="row g-4 align-items-start">
-  <div class="col-lg-5">
-    <div class="card">
-      <div class="card-header bg-white fw-semibold">Valuation by Category</div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
-            <tr><th>Category</th><th class="text-end">SKUs</th><th class="text-end">Units</th><th class="text-end">Retail Value</th></tr>
-          </thead>
-          <tbody>
-            @foreach($categoryBreakdown as $cat)
-              <tr>
-                <td class="fw-semibold">{{ $cat['name'] }}</td>
-                <td class="text-end">{{ $cat['skus'] }}</td>
-                <td class="text-end">{{ number_format($cat['units']) }}</td>
-                <td class="text-end fw-bold">{{ $currency }}{{ number_format($cat['retail_value'], 2) }}</td>
-              </tr>
-            @endforeach
-          </tbody>
-        </table>
+<!-- KPI Summary -->
+<section class="mb-4 pb-2">
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 g-lg-4">
+    <div class="col">
+      <div class="card card-body h-100 p-4">
+        <small class="text-muted text-uppercase fw-semibold" style="font-size:.72rem; letter-spacing:.04em;">Total SKUs</small>
+        <div class="fs-3 fw-bold mt-2">{{ number_format($kpis['total_skus']) }}</div>
+        <small class="text-muted mt-1">Active catalog items</small>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card card-body h-100 p-4">
+        <small class="text-muted text-uppercase fw-semibold" style="font-size:.72rem; letter-spacing:.04em;">Total Units</small>
+        <div class="fs-3 fw-bold mt-2">{{ number_format($kpis['total_units']) }}</div>
+        <small class="text-muted mt-1">Units currently on hand</small>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card card-body h-100 p-4">
+        <small class="text-muted text-uppercase fw-semibold" style="font-size:.72rem; letter-spacing:.04em;">Retail Valuation</small>
+        <div class="fs-3 fw-bold text-primary mt-2">{{ $currency }}{{ number_format($kpis['retail_value'], 2) }}</div>
+        <small class="text-muted mt-1">At selling price</small>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card card-body h-100 p-4 border-start border-4 border-danger">
+        <small class="text-muted text-uppercase fw-semibold" style="font-size:.72rem; letter-spacing:.04em;">Low / Out of Stock</small>
+        <div class="fs-3 fw-bold text-danger mt-2">{{ number_format($kpis['low_or_out']) }}</div>
+        <small class="text-muted mt-1">At or below threshold</small>
       </div>
     </div>
   </div>
+</section>
 
-  <div class="col-lg-7">
-    <div class="card">
-      <div class="card-header bg-white d-flex justify-content-between align-items-center">
-        <span class="fw-semibold text-danger">Restock Alerts (At or Below Threshold)</span>
-        <span class="badge text-bg-danger-subtle text-danger border border-danger-subtle">{{ number_format($restockAlerts->total()) }} items</span>
+<!-- Restock Alerts -->
+<section class="mb-4 pb-2">
+  <div class="card">
+    <div class="card-header bg-white px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <div class="fw-semibold text-danger">Restock Alerts (At or Below Threshold)</div>
+        <small class="text-muted">Items ordered by lowest available quantity first</small>
       </div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
-            <tr><th>Code</th><th>Product</th><th>Qty</th><th>Threshold</th><th>Status</th><th class="text-end">Action</th></tr>
-          </thead>
-          <tbody>
-            @forelse($restockAlerts as $p)
-              <tr>
-                <td class="font-monospace small text-nowrap">{{ $p->product_code }}</td>
-                <td class="fw-semibold">{{ $p->name }}</td>
-                <td class="fw-bold">{{ $p->quantity }}</td>
-                <td>{{ $p->low_stock_threshold }}</td>
-                <td class="text-nowrap"><span class="badge bg-{{ $p->status_badge }}">{{ $p->stock_status }}</span></td>
-                <td class="text-end text-nowrap">
-                  <a href="{{ route('stock.create', ['product' => $p->id, 'type' => 'in']) }}" class="btn btn-sm btn-outline-primary">Restock</a>
-                </td>
-              </tr>
-            @empty
-              <tr><td colspan="6" class="text-center text-muted py-4">All products are sufficiently stocked!</td></tr>
-            @endforelse
-          </tbody>
-        </table>
+      <span class="badge text-bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">{{ number_format($restockAlerts->total()) }} items</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle report-table mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Code</th>
+            <th>Product</th>
+            <th class="text-end">Qty</th>
+            <th class="text-end">Threshold</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @forelse($restockAlerts as $p)
+            <tr>
+              <td class="font-monospace small text-muted text-nowrap">{{ $p->product_code }}</td>
+              <td>
+                <div class="fw-semibold">{{ $p->name }}</div>
+                @if($p->category)
+                  <div class="small text-muted">{{ $p->category->name }}</div>
+                @endif
+              </td>
+              <td class="text-end fw-bold">{{ $p->quantity }}</td>
+              <td class="text-end text-muted">{{ $p->low_stock_threshold }}</td>
+              <td class="text-nowrap"><span class="badge bg-{{ $p->status_badge }}">{{ $p->stock_status }}</span></td>
+              <td class="text-end text-nowrap">
+                <a href="{{ route('stock.create', ['product' => $p->id, 'type' => 'in']) }}" class="btn btn-sm btn-outline-primary">Restock</a>
+              </td>
+            </tr>
+          @empty
+            <tr><td colspan="6" class="text-center text-muted py-5">All products are sufficiently stocked!</td></tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+    @if($restockAlerts->hasPages())
+      <div class="card-footer bg-white px-4 py-3">
+        {{ $restockAlerts->links('pagination::bootstrap-5') }}
       </div>
-      @if($restockAlerts->hasPages())
-        <div class="card-footer bg-white">
-          {{ $restockAlerts->links('pagination::bootstrap-5') }}
-        </div>
-      @endif
+    @endif
+  </div>
+</section>
+
+<!-- Valuation by Category -->
+@php $totalRetail = max(1, (float) $kpis['retail_value']); @endphp
+<section>
+  <div class="card">
+    <div class="card-header bg-white px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <div class="fw-semibold">Valuation by Category</div>
+        <small class="text-muted">Inventory breakdown and retail share per category</small>
+      </div>
+      <span class="badge text-bg-light border px-3 py-2">{{ number_format(count($categoryBreakdown)) }} categories</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle report-table mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Category</th>
+            <th class="text-end">SKUs</th>
+            <th class="text-end">Units</th>
+            <th style="min-width: 180px;">Value Share</th>
+            <th class="text-end">Retail Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach($categoryBreakdown as $cat)
+            @php $pct = $kpis['retail_value'] > 0 ? round(($cat['retail_value'] / $totalRetail) * 100, 1) : 0; @endphp
+            <tr>
+              <td class="fw-semibold">{{ $cat['name'] }}</td>
+              <td class="text-end text-muted">{{ number_format($cat['skus']) }}</td>
+              <td class="text-end">{{ number_format($cat['units']) }}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height: 7px;">
+                    <div class="progress-bar" style="width: {{ min(100, $pct) }}%; background: var(--dcte-gradient);"></div>
+                  </div>
+                  <span class="small text-muted text-nowrap" style="width: 44px;">{{ $pct }}%</span>
+                </div>
+              </td>
+              <td class="text-end fw-bold">{{ $currency }}{{ number_format($cat['retail_value'], 2) }}</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
     </div>
   </div>
-</div>
+</section>
 @endsection

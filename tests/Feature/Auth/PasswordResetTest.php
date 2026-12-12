@@ -3,71 +3,57 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Hash;
+use Tests\Concerns\MakesInventory;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, MakesInventory;
 
-    public function test_reset_password_link_screen_can_be_rendered(): void
+    public function test_public_forgot_password_and_reset_routes_are_disabled(): void
     {
-        $response = $this->get('/forgot-password');
-
-        $response->assertStatus(200);
-    }
-
-    public function test_reset_password_link_can_be_requested(): void
-    {
-        Notification::fake();
-
         $user = User::factory()->create();
 
-        $this->post('/forgot-password', ['email' => $user->email]);
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Forgot password?')
+            ->assertSee('Need a password reset? Contact an Admin.');
 
-        Notification::assertSentTo($user, ResetPassword::class);
+        $this->get('/forgot-password')->assertNotFound();
+        $this->post('/forgot-password', ['email' => $user->email])->assertNotFound();
+        $this->get('/reset-password/fake-token')->assertNotFound();
+        $this->post('/reset-password', [
+            'token' => 'fake-token',
+            'email' => $user->email,
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertNotFound();
     }
 
-    public function test_reset_password_screen_can_be_rendered(): void
+    public function test_only_admins_can_reset_employee_passwords(): void
     {
-        Notification::fake();
+        $admin = $this->makeUserWithRole('Admin');
+        $manager = $this->makeUserWithRole('Manager');
+        $cashier = $this->makeUserWithRole('Cashier');
 
-        $user = User::factory()->create();
+        $this->actingAs($manager)->put("/users/{$cashier->id}", [
+            'name' => $cashier->name,
+            'username' => $cashier->username,
+            'role' => 'Cashier',
+            'password' => 'manager-reset-123',
+            'password_confirmation' => 'manager-reset-123',
+        ])->assertForbidden();
 
-        $this->post('/forgot-password', ['email' => $user->email]);
+        $this->actingAs($admin)->put("/users/{$cashier->id}", [
+            'name' => $cashier->name,
+            'username' => $cashier->username,
+            'role' => 'Cashier',
+            'password' => 'admin-reset-123',
+            'password_confirmation' => 'admin-reset-123',
+        ])->assertRedirect('/users')->assertSessionHasNoErrors();
 
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-            $response = $this->get('/reset-password/'.$notification->token);
-
-            $response->assertStatus(200);
-
-            return true;
-        });
-    }
-
-    public function test_password_can_be_reset_with_valid_token(): void
-    {
-        Notification::fake();
-
-        $user = User::factory()->create();
-
-        $this->post('/forgot-password', ['email' => $user->email]);
-
-        Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-            $response = $this->post('/reset-password', [
-                'token' => $notification->token,
-                'email' => $user->email,
-                'password' => 'password',
-                'password_confirmation' => 'password',
-            ]);
-
-            $response
-                ->assertSessionHasNoErrors()
-                ->assertRedirect(route('login'));
-
-            return true;
-        });
+        $this->assertTrue(Hash::check('admin-reset-123', $cashier->fresh()->password));
     }
 }

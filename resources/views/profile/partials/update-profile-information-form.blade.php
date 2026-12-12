@@ -1,7 +1,7 @@
 <section>
   <h5 class="fw-bold mb-1">{{ __('Profile Information') }}</h5>
   <p class="text-muted small mb-3">
-    {{ __("Update your account's profile information and email address.") }}
+    {{ __("Update your account's name, username, and optional email address.") }}
   </p>
 
   <form id="send-verification" method="post" action="{{ route('verification.send') }}">
@@ -19,8 +19,14 @@
     </div>
 
     <div>
-      <label for="email" class="form-label small fw-semibold">{{ __('Email') }}</label>
-      <input id="email" name="email" type="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email', $user->email) }}" required autocomplete="username">
+      <label for="username" class="form-label small fw-semibold">{{ __('Username') }}</label>
+      <input id="username" name="username" type="text" class="form-control @error('username') is-invalid @enderror" value="{{ old('username', $user->username) }}" required autocomplete="username">
+      @error('username')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    </div>
+
+    <div>
+      <label for="email" class="form-label small fw-semibold">{{ __('Email') }} <span class="text-muted fw-normal">(optional)</span></label>
+      <input id="email" name="email" type="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email', $user->email) }}" autocomplete="email">
       @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
 
       @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())

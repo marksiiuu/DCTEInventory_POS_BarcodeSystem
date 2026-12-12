@@ -39,11 +39,6 @@
     <span class="page-subtitle">Scan barcodes or click products to add to the current transaction</span>
   </div>
   <div class="d-flex flex-wrap align-items-center gap-2">
-    <span class="d-none d-xl-inline-flex align-items-center gap-1 text-muted small me-1">
-      <kbd class="bg-light text-dark border">F2</kbd> Scan
-      <kbd class="bg-light text-dark border ms-1">F9</kbd> Checkout
-      <kbd class="bg-light text-dark border ms-1">Esc</kbd> Clear
-    </span>
     @include('components.usb-scanner-badge')
     <a href="{{ route('sales.index') }}" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-receipt me-1"></i> Sales History
@@ -65,7 +60,7 @@
         <div class="col-sm-6">
           <div class="input-group">
             <span class="input-group-text bg-white"><i class="bi bi-upc-scan text-primary"></i></span>
-            <input id="posBarcode" type="text" class="form-control" placeholder="Scan barcode & Enter (F2)" autofocus autocomplete="off">
+            <input id="posBarcode" type="text" class="form-control" placeholder="Scan barcode & Enter" autofocus autocomplete="off">
             <button type="button" id="openCamBtn" class="btn btn-outline-secondary" title="Scan with Camera">
               <i class="bi bi-camera"></i>
             </button>
@@ -127,7 +122,6 @@
                   data-icon="{{ $p->placeholder_icon }}"
                   data-price="{{ (float) $p->selling_price }}"
                   data-stock="{{ (int) $p->quantity }}"
-                  data-serials='@json($p->serials->pluck("serial_number"))'
                   {{ $p->quantity <= 0 ? 'disabled' : '' }}
                 >
                   <i class="bi bi-plus-lg"></i> Add
@@ -352,31 +346,18 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('posAlert').classList.add('d-none');
   }
 
-  function addProduct(p, matchedSerial = null) {
+  function addProduct(p) {
     clearError();
     if (p.stock <= 0) return showError(`${p.name} is out of stock.`);
 
     const existing = cart.find(i => i.id === p.id);
     if (existing) {
-      if (matchedSerial && existing.serial_numbers.includes(matchedSerial)) {
-        return showError(`Serial ${matchedSerial} for ${p.name} is already in the cart.`);
-      }
-      if (matchedSerial) {
-        const emptySlot = existing.serial_numbers.findIndex((s, i) => i < existing.quantity && !s);
-        if (emptySlot !== -1) {
-          existing.serial_numbers[emptySlot] = matchedSerial;
-          renderCart();
-          return;
-        }
-      }
       if (existing.quantity + 1 > p.stock) return showError(`Only ${p.stock} unit(s) available for ${p.name}.`);
       existing.quantity += 1;
-      existing.serial_numbers.push(matchedSerial || '');
     } else {
       cart.push({
         ...p,
         quantity: 1,
-        serial_numbers: [matchedSerial || ''],
       });
     }
     renderCart();
@@ -399,35 +380,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('checkoutBtn').disabled = false;
 
     cart.forEach((item, idx) => {
-      if (!Array.isArray(item.serial_numbers)) item.serial_numbers = [];
-      while (item.serial_numbers.length < item.quantity) item.serial_numbers.push('');
-      if (item.serial_numbers.length > item.quantity) item.serial_numbers.length = item.quantity;
-
       const row = document.createElement('div');
       row.className = 'border rounded-3 p-2 bg-white';
       const thumb = item.image
         ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" class="w-100 h-100 object-fit-contain p-1">`
         : `<i class="bi ${esc(item.icon || 'bi-box-seam')} fs-5 text-secondary"></i>`;
-
-      let serialSelectorsHtml = '';
-      if (item.serials && item.serials.length) {
-        const selectedSet = new Set(item.serial_numbers.filter(Boolean));
-        const dropdowns = Array.from({ length: item.quantity }, (_, unitIdx) => {
-          const currentVal = item.serial_numbers[unitIdx] || '';
-          const options = item.serials.map(s => {
-            const disabled = selectedSet.has(s) && currentVal !== s ? 'disabled' : '';
-            const selected = currentVal === s ? 'selected' : '';
-            return `<option value="${esc(s)}" ${selected} ${disabled}>${esc(s)}</option>`;
-          }).join('');
-          return `
-            <select class="form-select form-select-sm serial-select" data-idx="${idx}" data-unit="${unitIdx}">
-              <option value="">${item.quantity > 1 ? `Unit ${unitIdx + 1} serial (optional)` : 'Serial (optional)'}</option>
-              ${options}
-            </select>
-          `;
-        }).join('');
-        serialSelectorsHtml = `<div class="vstack gap-1 mt-2">${dropdowns}</div>`;
-      }
 
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
@@ -450,7 +407,6 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <span class="fw-bold small">${fmt(item.price * item.quantity)}</span>
         </div>
-        ${serialSelectorsHtml}
       `;
       container.appendChild(row);
     });
@@ -460,7 +416,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const it = cart[b.dataset.idx];
       if (it.quantity > 1) {
         it.quantity--;
-        it.serial_numbers.pop();
       } else {
         cart.splice(b.dataset.idx, 1);
       }
@@ -470,14 +425,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const it = cart[b.dataset.idx];
       if (it.quantity + 1 <= it.stock) {
         it.quantity++;
-        it.serial_numbers.push('');
       } else {
         showError(`Max stock (${it.stock}) reached for ${it.name}.`);
       }
-      renderCart();
-    });
-    container.querySelectorAll('.serial-select').forEach(s => s.onchange = () => {
-      cart[s.dataset.idx].serial_numbers[Number(s.dataset.unit)] = s.value;
       renderCart();
     });
 
@@ -547,7 +497,6 @@ document.addEventListener('DOMContentLoaded', () => {
               data-icon="${esc(p.placeholder_icon || 'bi-box-seam')}"
               data-price="${Number(p.selling_price)}"
               data-stock="${Number(p.quantity)}"
-              data-serials="${esc(JSON.stringify(p.serials || []))}"
               ${p.quantity <= 0 ? 'disabled' : ''}
             >
               <i class="bi bi-plus-lg"></i> Add
@@ -597,7 +546,6 @@ document.addEventListener('DOMContentLoaded', () => {
       icon: btn.dataset.icon || 'bi-box-seam',
       price: Number(btn.dataset.price),
       stock: Number(btn.dataset.stock),
-      serials: JSON.parse(btn.dataset.serials || '[]'),
     });
   });
 
@@ -663,8 +611,7 @@ document.addEventListener('DOMContentLoaded', () => {
       icon: data.product.placeholder_icon || 'bi-box-seam',
       price: data.product.selling_price,
       stock: data.product.quantity,
-      serials: data.product.available_serials || [],
-    }, data.matched_serial || null);
+    });
     flashProductCard(data.product.id);
     return true;
   }
@@ -711,28 +658,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('amountPaidInput').addEventListener('input', updateTotals);
   document.getElementById('clearCartBtn').addEventListener('click', () => { cart.length = 0; document.getElementById('amountPaidInput').value = 0; renderCart(); });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'F2') {
-      e.preventDefault();
-      const barcodeEl = document.getElementById('posBarcode');
-      barcodeEl.focus();
-      barcodeEl.select();
-    } else if (e.key === 'F9') {
-      const checkoutBtn = document.getElementById('checkoutBtn');
-      if (checkoutBtn && !checkoutBtn.disabled && !checkoutModalEl.classList.contains('show')) {
-        e.preventDefault();
-        checkoutBtn.click();
-      }
-    } else if (e.key === 'Escape' && !document.querySelector('.modal.show')) {
-      clearError();
-      const searchEl = document.getElementById('posSearch');
-      if (searchEl.value !== '') {
-        searchEl.value = '';
-        fetchCatalog(1, false);
-      }
-    }
-  });
-
   const checkoutModalEl = document.getElementById('checkoutConfirmModal');
   const checkoutModal = new bootstrap.Modal(checkoutModalEl);
 
@@ -756,10 +681,6 @@ document.addEventListener('DOMContentLoaded', () => {
     reviewList.innerHTML = '';
 
     cart.forEach(item => {
-      const chosenSerials = (item.serial_numbers || []).filter(Boolean);
-      const serialLine = chosenSerials.length
-        ? `<div class="text-primary font-monospace" style="font-size:.75rem;">SN: ${chosenSerials.map(esc).join(', ')}</div>`
-        : '';
       const thumb = item.image
         ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-100 h-100 object-fit-contain p-1">`
         : `<i class="bi ${esc(item.icon || 'bi-box-seam')} text-secondary"></i>`;
@@ -774,7 +695,6 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="min-w-0">
             <div class="fw-semibold small text-truncate">${esc(item.name)}</div>
             <div class="text-muted" style="font-size:.75rem;">${esc(item.code)} · ${item.quantity} × ${fmt(item.price)}</div>
-            ${serialLine}
           </div>
         </div>
         <div class="fw-bold small text-nowrap">${fmt(item.price * item.quantity)}</div>
@@ -816,7 +736,6 @@ document.addEventListener('DOMContentLoaded', () => {
           items: cart.map(i => ({
             product_id: i.id,
             quantity: i.quantity,
-            serial_numbers: (i.serial_numbers || []).filter(Boolean),
           })),
         }),
       });

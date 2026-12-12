@@ -36,12 +36,6 @@
     <input name="model" value="{{ old('model', $product->model ?? '') }}" class="form-control @error('model') is-invalid @enderror">
     @error('model')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
 
-  @unless($isEdit)
-  <div class="col-md-4"><label class="form-label">Serial Number <small class="text-muted">(optional)</small></label>
-    <input name="serial_number" value="{{ old('serial_number') }}" class="form-control usb-no-submit @error('serial_number') is-invalid @enderror" autocomplete="off">
-    @error('serial_number')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
-  @endunless
-
   <div class="col-md-4"><label class="form-label">Selling Price *</label>
     <input type="number" step="0.01" name="selling_price" value="{{ old('selling_price', $product->selling_price ?? '') }}" class="form-control @error('selling_price') is-invalid @enderror">
     @error('selling_price')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>

@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\ProductSerial;
 use App\Models\Sale;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -122,37 +121,24 @@ class SecurityPosArchiveAndAuditTest extends TestCase
         $this->assertDatabaseMissing('products', ['id' => $cleanUnused->id]);
     }
 
-    public function test_pos_multi_serial_validation_review_modal_and_catalog_endpoint(): void
+    public function test_pos_checkout_review_modal_shortcuts_removed_and_void_flow(): void
     {
         $cashier = $this->makeUserWithRole('Cashier');
-        $product = $this->makeProduct(['name' => 'GPU Serial Test', 'quantity' => 3, 'selling_price' => 10000]);
-        ProductSerial::create(['product_id' => $product->id, 'serial_number' => 'SN-POS-1', 'status' => 'in_stock']);
-        ProductSerial::create(['product_id' => $product->id, 'serial_number' => 'SN-POS-2', 'status' => 'in_stock']);
-        ProductSerial::create(['product_id' => $product->id, 'serial_number' => 'SN-SOLD-X', 'status' => 'sold']);
+        $product = $this->makeProduct(['name' => 'GPU POS Test', 'quantity' => 3, 'selling_price' => 10000]);
 
         $this->actingAs($cashier)->get('/pos')
             ->assertOk()
             ->assertSee('checkoutConfirmModal', false)
             ->assertSee('confirmCheckoutBtn', false)
-            ->assertSee('Review &amp; Confirm Sale', false);
+            ->assertSee('Review &amp; Confirm Sale', false)
+            ->assertDontSee('F2</kbd>', false)
+            ->assertDontSee('F9</kbd>', false);
 
-        $this->actingAs($cashier)->getJson('/pos/products?q=GPU+Serial')
+        $this->actingAs($cashier)->getJson('/pos/products?q=GPU+POS')
             ->assertOk()
             ->assertJsonPath('total', 1)
-            ->assertJsonPath('items.0.name', 'GPU Serial Test');
+            ->assertJsonPath('items.0.name', 'GPU POS Test');
 
-        // Reject already-sold serial
-        $this->actingAs($cashier)->postJson('/pos', [
-            'payment_method' => 'cash',
-            'amount_paid' => 10000,
-            'items' => [[
-                'product_id' => $product->id,
-                'quantity' => 1,
-                'serial_numbers' => ['SN-SOLD-X'],
-            ]],
-        ])->assertStatus(422);
-
-        // Complete sale with 2 serials for quantity=2
         $res = $this->actingAs($cashier)->postJson('/pos', [
             'payment_method' => 'cash',
             'amount_paid' => 20000,
@@ -160,15 +146,12 @@ class SecurityPosArchiveAndAuditTest extends TestCase
             'items' => [[
                 'product_id' => $product->id,
                 'quantity' => 2,
-                'serial_numbers' => ['SN-POS-1', 'SN-POS-2'],
             ]],
         ])->assertOk()->assertJsonPath('success', true);
 
         $sale = Sale::findOrFail($res->json('sale_id'));
         $this->assertSame(1, $product->fresh()->quantity);
-        $this->assertDatabaseHas('product_serials', ['serial_number' => 'SN-POS-1', 'status' => 'sold']);
-        $this->assertDatabaseHas('product_serials', ['serial_number' => 'SN-POS-2', 'status' => 'sold']);
-        $this->assertSame(2, $sale->items()->count());
+        $this->assertSame(1, $sale->items()->count());
 
         // Cashier cannot void sale; Manager can even after product is archived
         $this->actingAs($cashier)->post("/sales/{$sale->id}/void", ['void_reason' => 'Test'])->assertForbidden();
@@ -180,8 +163,6 @@ class SecurityPosArchiveAndAuditTest extends TestCase
         ])->assertRedirect("/sales/{$sale->id}")->assertSessionHas('success');
 
         $this->assertSame(3, $product->fresh()->quantity);
-        $this->assertDatabaseHas('product_serials', ['serial_number' => 'SN-POS-1', 'status' => 'in_stock']);
-        $this->assertDatabaseHas('product_serials', ['serial_number' => 'SN-POS-2', 'status' => 'in_stock']);
     }
 
     public function test_settings_currency_and_low_stock_threshold_apply_and_product_codes_do_not_collide(): void
@@ -254,6 +235,48 @@ class SecurityPosArchiveAndAuditTest extends TestCase
         $this->actingAs($cashier)->get('/profile')
             ->assertOk()
             ->assertSee('My Profile')
-            ->assertSee('Profile Information');
+            ->assertSee('Profile Information')
+            ->assertSee('Username');
+    }
+
+    public function test_reports_export_pdf_and_user_management_username_and_modal_fixes(): void
+    {
+        $admin = $this->makeUserWithRole('Admin');
+        $this->makeProduct(['name' => 'PDF Monitor', 'quantity' => 4, 'selling_price' => 8500]);
+
+        $invPdf = $this->actingAs($admin)->get('/reports/inventory?export=pdf')->assertOk();
+        $invPdf->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $invPdf->getContent());
+
+        $salesPdf = $this->actingAs($admin)->get('/reports/sales?export=pdf')->assertOk();
+        $salesPdf->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $salesPdf->getContent());
+
+        // User management supports creating/updating with username and optional email, and keeps modals outside <tbody>
+        $this->actingAs($admin)->post('/users', [
+            'name' => 'Cashier Uno',
+            'username' => 'cashier_uno',
+            'role' => 'Cashier',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect('/users')->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'name' => 'Cashier Uno',
+            'username' => 'cashier_uno',
+            'email' => null,
+        ]);
+
+        $usersPage = $this->actingAs($admin)->get('/users')->assertOk();
+        $usersPage->assertSee('@cashier_uno')
+            ->assertSee('id="editUserModal"', false)
+            ->assertSee('class="modal-content bg-white"', false);
+
+        // Sidebar collapses to icon rail rather than completely hiding navigation
+        $this->actingAs($admin)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('width: 74px;', false)
+            ->assertSee('posRevenueChart', false)
+            ->assertSee('stockFlowChart', false);
     }
 }

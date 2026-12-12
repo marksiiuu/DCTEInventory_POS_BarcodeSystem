@@ -19,15 +19,17 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['username' => 'cashier_one']);
 
         $response = $this->post('/login', [
-            'email' => $user->email,
+            'username' => 'cashier_one',
             'password' => 'password',
+            'remember' => '1',
         ]);
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertCookie('dcte_remembered_username', 'cashier_one');
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
@@ -35,7 +37,7 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create();
 
         $this->post('/login', [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'wrong-password',
         ]);
 

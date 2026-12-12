@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ProductSerial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -70,55 +69,16 @@ class AdminAndUpcWorkflowTest extends TestCase
             ->assertSee('User Management');
     }
 
-    public function test_stock_in_can_register_multiple_serial_numbers(): void
-    {
-        $user = $this->makeUserWithRole('Inventory Staff');
-        $product = $this->makeProduct(['quantity' => 5]);
-
-        $this->actingAs($user)->post('/stock', [
-            'type' => 'in',
-            'product_id' => $product->id,
-            'quantity' => 2,
-            'reason' => 'Purchase / restock',
-            'serial_numbers' => "SN-ADD-01\nSN-ADD-02",
-        ])->assertRedirect('/stock')->assertSessionHasNoErrors();
-
-        $this->assertSame(7, $product->fresh()->quantity);
-        $this->assertDatabaseHas('product_serials', ['product_id' => $product->id, 'serial_number' => 'SN-ADD-01', 'status' => 'in_stock']);
-        $this->assertDatabaseHas('product_serials', ['product_id' => $product->id, 'serial_number' => 'SN-ADD-02', 'status' => 'in_stock']);
-    }
-
-    public function test_stock_in_rejects_duplicate_serial_numbers_and_does_not_change_stock(): void
-    {
-        $user = $this->makeUserWithRole('Inventory Staff');
-        $product = $this->makeProduct(['quantity' => 5]);
-        ProductSerial::create(['product_id' => $product->id, 'serial_number' => 'SN-DUP-01']);
-
-        $this->actingAs($user)->from('/stock/create')->post('/stock', [
-            'type' => 'in',
-            'product_id' => $product->id,
-            'quantity' => 1,
-            'reason' => 'Purchase / restock',
-            'serial_numbers' => 'SN-DUP-01',
-        ])->assertRedirect('/stock/create')->assertSessionHasErrors('serial_numbers');
-
-        $this->assertSame(5, $product->fresh()->quantity);
-    }
-
-    public function test_serial_number_can_be_added_from_product_details_page(): void
+    public function test_serial_numbers_are_removed_from_schema_and_inventory_routes(): void
     {
         $user = $this->makeUserWithRole('Inventory Staff');
         $product = $this->makeProduct();
 
-        $this->actingAs($user)->post("/inventory/{$product->id}/serials", [
-            'serial_number' => 'SN-DETAIL-99',
-        ])->assertRedirect("/inventory/{$product->id}")->assertSessionHas('success');
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('product_serials'));
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('sale_items', 'serial_number'));
 
-        $this->assertDatabaseHas('product_serials', [
-            'product_id' => $product->id,
-            'serial_number' => 'SN-DETAIL-99',
-            'status' => 'in_stock',
-        ]);
+        $this->actingAs($user)->get('/inventory')->assertOk()->assertDontSee('<th>Serials</th>', false);
+        $this->actingAs($user)->get("/inventory/{$product->id}")->assertOk()->assertDontSee('Serial Numbers');
     }
 
     public function test_create_product_prefills_upc_from_query_string(): void
