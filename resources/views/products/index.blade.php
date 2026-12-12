@@ -1,11 +1,15 @@
 @extends('layouts.app')
-@section('title','Inventory')
+@php
+  $isPreOwnedPage = $isPreOwnedPage ?? false;
+  $indexRoute = $isPreOwnedPage ? 'pre-owned.index' : 'products.index';
+@endphp
+@section('title', $isPreOwnedPage ? 'Pre-Owned Inventory' : 'Inventory')
 @section('content')
 
 <div class="page-header">
   <div>
-    <h4 class="page-title">Inventory Management</h4>
-    <span class="page-subtitle">Manage products, barcodes, stock levels, and archived items</span>
+    <h4 class="page-title">{{ $isPreOwnedPage ? 'Pre-Owned & Trade-In Inventory' : 'Inventory Management' }}</h4>
+    <span class="page-subtitle">{{ $isPreOwnedPage ? 'Trade-in, used, and refurbished products kept separate from brand new stock' : 'Manage brand new products, barcodes, stock levels, and archived items' }}</span>
   </div>
   <div class="d-flex flex-wrap align-items-center gap-2">
     @include('components.usb-scanner-badge')
@@ -15,13 +19,13 @@
     <a href="{{ route('brands.index') }}" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-award me-1"></i>Brands
     </a>
-    <a href="{{ route('products.create') }}" class="btn btn-sm btn-dcte">
-      <i class="bi bi-plus-lg me-1"></i>Add Product
+    <a href="{{ route('products.create', ['condition' => $isPreOwnedPage ? 'pre_owned' : 'brand_new']) }}" class="btn btn-sm btn-dcte">
+      <i class="bi bi-plus-lg me-1"></i>{{ $isPreOwnedPage ? 'Add Pre-Owned Item' : 'Add Product' }}
     </a>
   </div>
 </div>
 
-<form id="inventoryFilterForm" class="card card-body mb-3" method="GET">
+<form id="inventoryFilterForm" action="{{ route($indexRoute) }}" class="card card-body mb-3" method="GET">
   <div class="row g-2 align-items-center">
     <div class="col-12 col-xl-3">
       <input id="inventorySearchInput" data-usb-scanner="1" name="q" value="{{ request('q') }}" class="form-control form-control-sm" placeholder="Search or scan barcode, product code...">
@@ -51,17 +55,17 @@
         <option value="today" @selected($addedFilter === 'today')>Added Today</option>
       </select>
       <button type="submit" class="btn btn-sm btn-dark flex-shrink-0 px-3">Filter</button>
-      <a href="{{ route('products.index') }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">Reset</a>
+      <a href="{{ route($indexRoute) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">Reset</a>
     </div>
   </div>
   <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top">
     <span class="small text-muted">Quick views:</span>
-    <a href="{{ route('products.index') }}" class="badge rounded-pill text-decoration-none {{ !$isArchived && !$addedFilter && !request()->filled('status') ? 'text-bg-dark' : 'text-bg-light border' }}">Active Inventory</a>
-    <a href="{{ route('products.index', ['added' => '7d']) }}" class="badge rounded-pill text-decoration-none {{ $addedFilter === '7d' && !$isArchived ? 'text-bg-primary' : 'text-bg-light border' }}">
+    <a href="{{ route($indexRoute) }}" class="badge rounded-pill text-decoration-none {{ !$isArchived && !$addedFilter && !request()->filled('status') ? 'text-bg-dark' : 'text-bg-light border' }}">Active {{ $isPreOwnedPage ? 'Pre-Owned' : 'Inventory' }}</a>
+    <a href="{{ route($indexRoute, ['added' => '7d']) }}" class="badge rounded-pill text-decoration-none {{ $addedFilter === '7d' && !$isArchived ? 'text-bg-primary' : 'text-bg-light border' }}">
       <i class="bi bi-clock-history me-1"></i>Recently Added (7d)
     </a>
-    <a href="{{ route('products.index', ['added' => 'today']) }}" class="badge rounded-pill text-decoration-none {{ $addedFilter === 'today' && !$isArchived ? 'text-bg-primary' : 'text-bg-light border' }}">Added Today</a>
-    <a href="{{ route('products.index', ['status' => 'archived']) }}" class="badge rounded-pill text-decoration-none {{ $isArchived ? 'text-bg-secondary' : 'text-bg-light border' }}">
+    <a href="{{ route($indexRoute, ['added' => 'today']) }}" class="badge rounded-pill text-decoration-none {{ $addedFilter === 'today' && !$isArchived ? 'text-bg-primary' : 'text-bg-light border' }}">Added Today</a>
+    <a href="{{ route($indexRoute, ['status' => 'archived']) }}" class="badge rounded-pill text-decoration-none {{ $isArchived ? 'text-bg-secondary' : 'text-bg-light border' }}">
       <i class="bi bi-archive me-1"></i>Archived ({{ $archivedCount }})
     </a>
   </div>
@@ -100,7 +104,12 @@
               </div>
               <div class="min-w-0">
                 <div class="fw-semibold text-truncate" style="max-width: 260px;" title="{{ $p->name }}">{{ $p->name }}</div>
-                <div class="small text-muted text-truncate" style="max-width: 260px;">{{ $p->brand->name }} · {{ $p->model }}</div>
+                <div class="small text-muted text-truncate" style="max-width: 260px;">
+                  {{ $p->brand->name }} · {{ $p->model }}
+                  @if($p->is_pre_owned && filled($p->condition_notes))
+                    · {{ $p->condition_notes }}
+                  @endif
+                </div>
               </div>
             </div>
           </td>
@@ -157,7 +166,7 @@
           </td>
         </tr>
       @empty
-        <tr><td colspan="9" class="text-center text-muted py-4">{{ $isArchived ? 'No archived products.' : 'No products found.' }}</td></tr>
+        <tr><td colspan="9" class="text-center text-muted py-4">{{ $isArchived ? 'No archived items.' : ($isPreOwnedPage ? 'No pre-owned or trade-in items yet.' : 'No products found.') }}</td></tr>
       @endforelse
       </tbody>
     </table>

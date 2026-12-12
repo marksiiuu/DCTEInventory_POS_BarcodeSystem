@@ -11,9 +11,14 @@ class Product extends Model
 {
     use HasFactory, SoftDeletes;
 
+    public const CONDITIONS = [
+        'brand_new' => 'Brand New',
+        'pre_owned' => 'Pre-Owned',
+    ];
+
     protected $fillable = [
-        'product_code','name','category_id','brand_id','model','barcode','image_path',
-        'selling_price','quantity','low_stock_threshold','description',
+        'product_code','name','category_id','brand_id','model','condition','condition_notes',
+        'barcode','image_path','selling_price','quantity','low_stock_threshold','description',
     ];
 
     protected static function booted(): void
@@ -49,6 +54,7 @@ class Product extends Model
     public function barcodes()  { return $this->hasMany(ProductBarcode::class)->orderByDesc('is_primary')->orderBy('id'); }
     public function movements() { return $this->hasMany(StockMovement::class)->latest()->latest('id'); }
     public function saleItems() { return $this->hasMany(SaleItem::class); }
+    public function bundleItems() { return $this->hasMany(PcBundleItem::class); }
 
     /**
      * Sync all barcodes for this product and keep products.barcode synced to the primary barcode.
@@ -175,6 +181,31 @@ class Product extends Model
             str_contains($category, 'power') || str_contains($category, 'psu') => 'bi-plug',
             default => 'bi-box-seam',
         };
+    }
+
+    public function getIsPreOwnedAttribute(): bool
+    {
+        return $this->condition === 'pre_owned';
+    }
+
+    public function getConditionLabelAttribute(): string
+    {
+        return self::CONDITIONS[$this->condition] ?? 'Brand New';
+    }
+
+    public function getConditionBadgeAttribute(): string
+    {
+        return $this->is_pre_owned ? 'warning text-dark' : 'light text-dark border';
+    }
+
+    public function scopeBrandNew(Builder $q): Builder
+    {
+        return $q->where('condition', 'brand_new');
+    }
+
+    public function scopePreOwned(Builder $q): Builder
+    {
+        return $q->where('condition', 'pre_owned');
     }
 
     // In Stock / Low Stock / Out of Stock

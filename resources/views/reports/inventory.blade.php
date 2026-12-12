@@ -24,7 +24,7 @@
       <div class="card card-body h-100 p-4">
         <small class="text-muted text-uppercase fw-semibold" style="font-size:.72rem; letter-spacing:.04em;">Total SKUs</small>
         <div class="fs-3 fw-bold mt-2">{{ number_format($kpis['total_skus']) }}</div>
-        <small class="text-muted mt-1">Active catalog items</small>
+        <small class="text-muted mt-1">{{ number_format($kpis['brand_new_skus']) }} new · {{ number_format($kpis['pre_owned_skus']) }} pre-owned</small>
       </div>
     </div>
     <div class="col">
@@ -78,7 +78,12 @@
             <tr>
               <td class="font-monospace small text-muted text-nowrap">{{ $p->product_code }}</td>
               <td>
-                <div class="fw-semibold">{{ $p->name }}</div>
+                <div class="fw-semibold">
+                  {{ $p->name }}
+                  @if($p->is_pre_owned)
+                    <span class="badge bg-warning text-dark ms-1" style="font-size:.65rem;">PRE-OWNED</span>
+                  @endif
+                </div>
                 @if($p->category)
                   <div class="small text-muted">{{ $p->category->name }}</div>
                 @endif

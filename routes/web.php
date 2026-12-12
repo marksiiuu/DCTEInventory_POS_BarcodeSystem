@@ -5,6 +5,7 @@ use App\Http\Controllers\BarcodeController;
 use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PcBundleController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -27,6 +28,10 @@ Route::middleware('auth')->group(function () {
 
     // Inventory, Catalog & Stock Management (Admin, Manager, Inventory Staff)
     Route::middleware('role:Admin|Manager|Inventory Staff')->group(function () {
+        Route::get('/pre-owned', [ProductController::class, 'preOwned'])->name('pre-owned.index');
+        Route::post('/bundles/{id}/restore', [PcBundleController::class, 'restore'])->name('bundles.restore');
+        Route::resource('bundles', PcBundleController::class);
+
         Route::post('/inventory/{id}/restore', [ProductController::class, 'restore'])->name('products.restore');
         Route::resource('inventory', ProductController::class)
             ->parameters(['inventory' => 'product'])
@@ -67,6 +72,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
         Route::get('/reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
         Route::delete('/inventory/{id}/force', [ProductController::class, 'forceDestroy'])->name('products.force-destroy');
+        Route::delete('/bundles/{id}/force', [PcBundleController::class, 'forceDestroy'])->name('bundles.force-destroy');
     });
 
     // Administration (Admin only)

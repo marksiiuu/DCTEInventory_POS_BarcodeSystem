@@ -13,6 +13,16 @@ class ProductController extends Controller
 {
     public function index(Request $r)
     {
+        return $this->listInventory($r, 'brand_new');
+    }
+
+    public function preOwned(Request $r)
+    {
+        return $this->listInventory($r, 'pre_owned');
+    }
+
+    private function listInventory(Request $r, string $condition)
+    {
         $sortable = ['product_code', 'name', 'quantity', 'selling_price', 'created_at'];
         $addedFilter = in_array($r->added, ['7d', 'today'], true)
             ? $r->added
@@ -27,6 +37,7 @@ class ProductController extends Controller
         $isArchived = $r->status === 'archived';
 
         $products = ($isArchived ? Product::onlyTrashed() : Product::query())
+            ->where('condition', $condition)
             ->with(['category', 'brand', 'barcodes'])
             ->search($r->q)
             ->when($r->category, fn ($q, $v) => $q->where('category_id', $v))
@@ -42,22 +53,30 @@ class ProductController extends Controller
             ->paginate(10)->withQueryString();
 
         return view('products.index', [
-            'products'      => $products,
-            'categories'    => Category::orderBy('name')->get(),
-            'brands'        => Brand::orderBy('name')->get(),
-            'currency'      => Setting::getValue('currency_symbol', '₱'),
-            'archivedCount' => Product::onlyTrashed()->count(),
-            'addedFilter'   => $addedFilter,
-            'isArchived'    => $isArchived,
+            'products'       => $products,
+            'categories'     => Category::orderBy('name')->get(),
+            'brands'         => Brand::orderBy('name')->get(),
+            'currency'       => Setting::getValue('currency_symbol', '₱'),
+            'archivedCount'  => Product::onlyTrashed()->where('condition', $condition)->count(),
+            'addedFilter'    => $addedFilter,
+            'isArchived'     => $isArchived,
+            'isPreOwnedPage' => $condition === 'pre_owned',
+            'conditionScope' => $condition,
         ]);
     }
 
-    public function create()
+    public function create(Request $r)
     {
+        $requestedCondition = $r->query('condition');
+        $defaultCondition = array_key_exists((string) $requestedCondition, Product::CONDITIONS)
+            ? $requestedCondition
+            : null;
+
         return view('products.create', [
             'categories'       => Category::orderBy('name')->get(),
             'brands'           => Brand::orderBy('name')->get(),
             'defaultThreshold' => (int) Setting::getValue('low_stock_threshold', 5),
+            'defaultCondition' => $defaultCondition,
         ]);
     }
 
@@ -70,6 +89,8 @@ class ProductController extends Controller
             'category_id'    => 'required|exists:categories,id',
             'brand_id'       => 'required|exists:brands,id',
             'model'          => 'required|string|max:100',
+            'condition'      => ['nullable', Rule::in(array_keys(Product::CONDITIONS))],
+            'condition_notes'=> 'nullable|string|max:255',
             'barcodes'       => 'nullable|array',
             'barcodes.*'     => [
                 'nullable',
@@ -91,13 +112,16 @@ class ProductController extends Controller
 
         $barcodes = BarcodeService::normalizeList($data['barcodes'] ?? []);
         $imagePath = $r->hasFile('image') ? $r->file('image')->store('products', 'public') : null;
+        $condition = $data['condition'] ?? 'brand_new';
         $threshold = (isset($data['low_stock_threshold']) && $data['low_stock_threshold'] !== null)
             ? (int) $data['low_stock_threshold']
             : (int) Setting::getValue('low_stock_threshold', 5);
 
-        DB::transaction(function () use ($data, $barcodes, $imagePath, $threshold, $stock) {
+        $product = DB::transaction(function () use ($data, $barcodes, $imagePath, $threshold, $condition, $stock) {
             $product = Product::create(Arr::except($data, ['quantity', 'barcodes', 'image']) + [
                 'product_code'        => $this->nextProductCode(),
+                'condition'           => $condition,
+                'condition_notes'     => filled($data['condition_notes'] ?? null) ? trim((string) $data['condition_notes']) : null,
                 'barcode'             => $barcodes[0] ?? null,
                 'image_path'          => $imagePath,
                 'low_stock_threshold' => $threshold,
@@ -107,16 +131,20 @@ class ProductController extends Controller
             $product->syncBarcodes($barcodes);
 
             // Initial stock is recorded as the first stock-in, like every other change.
-            $stock->stockIn($product, (int) $data['quantity'], 'Initial stock', auth()->id());
+            $stock->stockIn($product, (int) $data['quantity'], $condition === 'pre_owned' ? 'Initial trade-in / pre-owned stock' : 'Initial stock', auth()->id());
 
             AuditLog::record(
                 'Inventory',
                 'created',
-                "Added product {$product->name} ({$product->product_code}) at " . number_format((float) $product->selling_price, 2) . " with {$data['quantity']} unit(s)"
+                "Added {$product->condition_label} product {$product->name} ({$product->product_code}) at " . number_format((float) $product->selling_price, 2) . " with {$data['quantity']} unit(s)"
             );
+
+            return $product;
         });
 
-        return redirect()->route('products.index')->with('success', 'Product saved successfully.');
+        return redirect()
+            ->route($product->is_pre_owned ? 'pre-owned.index' : 'products.index')
+            ->with('success', $product->is_pre_owned ? 'Pre-owned product saved to Pre-Owned Inventory.' : 'Product saved successfully.');
     }
 
     public function show(Product $product)
@@ -228,6 +256,8 @@ class ProductController extends Controller
             'category_id'    => 'required|exists:categories,id',
             'brand_id'       => 'required|exists:brands,id',
             'model'          => 'required|string|max:100',
+            'condition'      => ['nullable', Rule::in(array_keys(Product::CONDITIONS))],
+            'condition_notes'=> 'nullable|string|max:255',
             'barcodes'       => 'nullable|array',
             'barcodes.*'     => [
                 'nullable',
@@ -290,32 +320,35 @@ class ProductController extends Controller
 
     public function destroy(Product $product)
     {
+        $redirectRoute = $product->is_pre_owned ? 'pre-owned.index' : 'products.index';
         $product->delete(); // soft delete: archives product while keeping history and past sales intact
         AuditLog::record('Inventory', 'archived', "Archived product {$product->name} ({$product->product_code})");
 
-        return redirect()->route('products.index')->with('success', "Product {$product->name} archived.");
+        return redirect()->route($redirectRoute)->with('success', "Product {$product->name} archived.");
     }
 
     public function restore(int $id)
     {
         $product = Product::onlyTrashed()->findOrFail($id);
         $product->restore();
+        $redirectRoute = $product->is_pre_owned ? 'pre-owned.index' : 'products.index';
 
         AuditLog::record('Inventory', 'restored', "Restored product {$product->name} ({$product->product_code}) from archive");
 
         return redirect()
-            ->route('products.index', ['status' => 'archived'])
+            ->route($redirectRoute, ['status' => 'archived'])
             ->with('success', "Product {$product->name} restored to active inventory.");
     }
 
     public function forceDestroy(int $id)
     {
         $product = Product::onlyTrashed()->findOrFail($id);
+        $redirectRoute = $product->is_pre_owned ? 'pre-owned.index' : 'products.index';
 
-        if ($product->saleItems()->exists() || $product->movements()->exists()) {
+        if ($product->saleItems()->exists() || $product->movements()->exists() || $product->bundleItems()->exists()) {
             return redirect()
-                ->route('products.index', ['status' => 'archived'])
-                ->with('error', "Cannot permanently delete {$product->name} because it has stock or sales history. Keep it archived instead.");
+                ->route($redirectRoute, ['status' => 'archived'])
+                ->with('error', "Cannot permanently delete {$product->name} because it is referenced by stock, sales, or a PC bundle. Keep it archived instead.");
         }
 
         $name = $product->name;
@@ -334,7 +367,7 @@ class ProductController extends Controller
         AuditLog::record('Inventory', 'deleted', "Permanently deleted product {$name} ({$code})");
 
         return redirect()
-            ->route('products.index', ['status' => 'archived'])
+            ->route($redirectRoute, ['status' => 'archived'])
             ->with('success', "Product {$name} permanently deleted.");
     }
 

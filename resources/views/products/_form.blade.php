@@ -1,5 +1,6 @@
 @php
   $isEdit = isset($product);
+  $selectedCondition = old('condition', $isEdit ? $product->condition : ($defaultCondition ?? null));
   $barcodeValues = old('barcodes');
   if (! is_array($barcodeValues)) {
       if ($isEdit) {
@@ -15,6 +16,42 @@
       $barcodeValues = [''];
   }
 @endphp
+
+<div class="border rounded-3 bg-light p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div>
+      <label class="form-label fw-bold mb-0">Is this product Brand New or Pre-Owned / Trade-In? *</label>
+      <div class="small text-muted">Pre-Owned and Trade-In items are automatically stored in the separate Pre-Owned Inventory page.</div>
+    </div>
+  </div>
+  <div class="row g-2">
+    <div class="col-sm-6">
+      <input type="radio" class="btn-check" name="condition" id="cond-brand-new" value="brand_new" @checked($selectedCondition === 'brand_new') required>
+      <label class="btn btn-outline-primary w-100 text-start p-3" for="cond-brand-new">
+        <div class="fw-bold"><i class="bi bi-stars me-1"></i> Brand New</div>
+        <div class="small opacity-75">Stored in standard Inventory Management</div>
+      </label>
+    </div>
+    <div class="col-sm-6">
+      <input type="radio" class="btn-check" name="condition" id="cond-pre-owned" value="pre_owned" @checked($selectedCondition === 'pre_owned') required>
+      <label class="btn btn-outline-warning w-100 text-start p-3 text-dark" for="cond-pre-owned">
+        <div class="fw-bold"><i class="bi bi-arrow-repeat me-1"></i> Pre-Owned / Trade-In</div>
+        <div class="small opacity-75">Stored in the separate Pre-Owned Inventory page</div>
+      </label>
+    </div>
+  </div>
+  @error('condition')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+
+  <div class="mt-3 {{ $selectedCondition === 'pre_owned' ? '' : 'd-none' }}" id="condition-notes-wrap">
+    <label class="form-label small fw-semibold mb-1" for="condition-notes-input">Pre-Owned / Trade-In Notes <span class="text-muted fw-normal">(optional)</span></label>
+    <input type="text" name="condition_notes" id="condition-notes-input" maxlength="255"
+           value="{{ old('condition_notes', $product->condition_notes ?? '') }}"
+           class="form-control form-control-sm @error('condition_notes') is-invalid @enderror"
+           placeholder="e.g. Trade-in unit, tested good, minor cosmetic wear, 7-day shop warranty">
+    @error('condition_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+  </div>
+</div>
+
 <div class="row g-3">
   <div class="col-md-6"><label class="form-label">Product Name *</label>
     <input name="name" value="{{ old('name', $product->name ?? '') }}" class="form-control @error('name') is-invalid @enderror">
@@ -212,6 +249,14 @@
       reader.readAsDataURL(file);
     });
   }
+  const condRadios = document.querySelectorAll('input[name="condition"]');
+  const condNotesWrap = document.getElementById('condition-notes-wrap');
+  const syncCondNotes = () => {
+    const selected = document.querySelector('input[name="condition"]:checked')?.value;
+    if (condNotesWrap) condNotesWrap.classList.toggle('d-none', selected !== 'pre_owned');
+  };
+  condRadios.forEach(r => r.addEventListener('change', syncCondNotes));
+  syncCondNotes();
 })();
 </script>
 @endpush

@@ -70,9 +70,16 @@ body {
 }
 
 .card {
+  --bs-card-border-radius: .75rem;
+  --bs-card-inner-border-radius: calc(.75rem - 1px);
   border: 1px solid rgba(15, 23, 42, 0.06);
-  border-radius: .75rem;
+  border-radius: var(--bs-card-border-radius);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.card .table-responsive:last-child > .table > tbody > tr:last-child > td {
+  border-bottom: 0;
 }
 
 .table > thead th {
@@ -154,4 +161,45 @@ body {
 
 .report-table > :not(caption) > * > *:last-child {
   padding-right: 1.5rem;
+}
+
+.bundle-combo {
+  position: relative;
+}
+
+.bundle-combo-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 1060;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: .6rem;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.bundle-combo-option {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: .5rem .75rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+  transition: background-color .12s ease;
+}
+
+.bundle-combo-option:last-child {
+  border-bottom: 0;
+}
+
+.bundle-combo-option:hover,
+.bundle-combo-option.is-active {
+  background-color: #f1f5f9;
+}
+
+.bundle-combo-option.is-selected {
+  background-color: rgba(157, 43, 189, 0.08);
 }

@@ -6,6 +6,7 @@
     <h4 class="page-title d-flex flex-wrap align-items-center gap-2">
       <span>{{ $product->name }}</span>
       <span class="badge text-bg-{{ $product->status_badge }}">{{ $product->stock_status }}</span>
+      <span class="badge {{ $product->is_pre_owned ? 'bg-warning text-dark' : 'text-bg-light border' }}">{{ $product->condition_label }}</span>
     </h4>
     <span class="page-subtitle">{{ $product->product_code }} · {{ $product->category->name }} · {{ $product->brand->name }}</span>
   </div>
@@ -18,7 +19,7 @@
       @csrf @method('DELETE')
       <button type="submit" class="btn btn-outline-warning btn-sm"><i class="bi bi-archive me-1"></i>Archive</button>
     </form>
-    <a href="{{ route('products.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    <a href="{{ $product->is_pre_owned ? route('pre-owned.index') : route('products.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
   </div>
 </div>
 
@@ -58,6 +59,9 @@
       </div>
       <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
       <div class="col-md-4 mt-3"><small class="text-muted">Selling Price</small><div>{{ $currency }}{{ number_format($product->selling_price,2) }}</div></div>
+      @if($product->is_pre_owned || filled($product->condition_notes))
+        <div class="col-12 mt-3"><small class="text-muted">Condition Notes</small><div>{{ $product->condition_notes ?: '—' }}</div></div>
+      @endif
       <div class="col-12 mt-3"><small class="text-muted">Description</small><div>{{ $product->description ?: '—' }}</div></div>
     </div>
   </div>

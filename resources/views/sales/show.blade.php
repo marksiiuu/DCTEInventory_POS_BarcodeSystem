@@ -81,10 +81,23 @@
         @foreach($sale->items as $item)
           <tr>
             <td>
-              <div class="fw-semibold">{{ $item->product_name }}</div>
+              <div class="fw-semibold d-flex flex-wrap align-items-center gap-1">
+                <span>{{ $item->product_name }}</span>
+                @if($item->pc_bundle_id || !empty($item->bundle_components))
+                  <span class="badge text-bg-primary" style="font-size:.65rem;">PC BUNDLE</span>
+                @endif
+                @if($item->condition === 'pre_owned')
+                  <span class="badge bg-warning text-dark" style="font-size:.65rem;">PRE-OWNED</span>
+                @endif
+              </div>
               <div class="text-muted small font-monospace">
                 {{ $item->product_code }}
               </div>
+              @if(!empty($item->bundle_components))
+                <div class="text-muted" style="font-size:.74rem;">
+                  Components: {{ collect($item->bundle_components)->map(fn ($c) => ((int) $item->quantity * (int) ($c['qty_per_bundle'] ?? 1)) . 'x ' . ($c['product_name'] ?? 'Part'))->implode(', ') }}
+                </div>
+              @endif
             </td>
             <td class="text-center">{{ $item->quantity }}</td>
             <td class="text-end">{{ $currency }}{{ number_format($item->unit_price, 2) }}</td>

@@ -83,6 +83,7 @@
       <tr>
         <th>Code</th>
         <th>Product</th>
+        <th>Condition</th>
         <th>Category</th>
         <th>Brand</th>
         <th>Barcodes</th>
@@ -102,6 +103,7 @@
         <tr>
           <td class="mono">{{ $p->product_code }}</td>
           <td><strong>{{ $p->name }}</strong></td>
+          <td>{{ $p->condition_label }}</td>
           <td>{{ $p->category?->name ?? '—' }}</td>
           <td>{{ $p->brand?->name ?? '—' }}</td>
           <td class="mono">{{ $barcodesText }}</td>

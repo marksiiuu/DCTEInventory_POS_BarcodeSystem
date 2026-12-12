@@ -108,11 +108,12 @@ class ReportController extends Controller
         if ($r->query('export') === 'csv') {
             return response()->streamDownload(function () use ($products) {
                 $out = fopen('php://output', 'w');
-                fputcsv($out, ['Code', 'Name', 'Category', 'Brand', 'Barcode', 'Qty', 'Threshold', 'Status', 'Selling Price', 'Stock Value (Retail)']);
+                fputcsv($out, ['Code', 'Name', 'Condition', 'Category', 'Brand', 'Barcode', 'Qty', 'Threshold', 'Status', 'Selling Price', 'Stock Value (Retail)']);
                 foreach ($products as $p) {
                     fputcsv($out, [
                         $p->product_code,
                         $p->name,
+                        $p->condition_label,
                         $p->category?->name,
                         $p->brand?->name,
                         $p->barcodes->pluck('barcode')->implode(' | ') ?: $p->barcode,
@@ -132,6 +133,8 @@ class ReportController extends Controller
             'total_units' => $products->sum('quantity'),
             'retail_value' => $products->sum(fn ($p) => $p->quantity * (float) $p->selling_price),
             'low_or_out' => $products->filter(fn ($p) => $p->quantity <= $p->low_stock_threshold)->count(),
+            'brand_new_skus' => $products->where('condition', 'brand_new')->count(),
+            'pre_owned_skus' => $products->where('condition', 'pre_owned')->count(),
         ];
 
         $categoryBreakdown = Category::with('products')->orderBy('name')->get()->map(function ($cat) {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Category;
+use App\Models\PcBundle;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -21,22 +22,55 @@ class PosController extends Controller
     public function index(Request $r)
     {
         $inStockOnly = $r->has('in_stock') ? $r->boolean('in_stock') : true;
-        $products = $this->productQuery($r)->paginate(self::PER_PAGE);
+        $scope = $this->resolveScope($r);
+
+        $products = $scope === 'bundles'
+            ? Product::whereRaw('1 = 0')->paginate(self::PER_PAGE)
+            : $this->productQuery($r, $scope)->paginate(self::PER_PAGE);
+
+        $bundles = ($scope === 'all' || $scope === 'bundles') && ! (filled($r->query('cat')) && $r->query('cat') !== 'all')
+            ? $this->bundleList($r, $inStockOnly)
+            : collect();
+
         $categories = Category::orderBy('name')->get(['id', 'name']);
         $settings = Setting::allKeyed();
 
-        return view('pos.index', compact('products', 'categories', 'settings', 'inStockOnly'));
+        return view('pos.index', compact('products', 'bundles', 'categories', 'settings', 'inStockOnly', 'scope'));
     }
 
     public function products(Request $r)
     {
-        $paginator = $this->productQuery($r)->paginate(self::PER_PAGE);
+        $inStockOnly = $r->has('in_stock') ? $r->boolean('in_stock') : true;
+        $scope = $this->resolveScope($r);
+
+        if ($scope === 'bundles') {
+            $bundleItems = $this->bundleList($r, $inStockOnly)->values();
+
+            return response()->json([
+                'items' => $bundleItems,
+                'bundles' => [],
+                'current_page' => 1,
+                'last_page' => 1,
+                'total' => $bundleItems->count(),
+                'has_more' => false,
+            ]);
+        }
+
+        $paginator = $this->productQuery($r, $scope)->paginate(self::PER_PAGE);
+
+        $bundles = ($scope === 'all' && $paginator->currentPage() === 1 && (! filled($r->query('cat')) || $r->query('cat') === 'all'))
+            ? $this->bundleList($r, $inStockOnly)->values()
+            : collect();
 
         return response()->json([
             'items' => collect($paginator->items())->map(fn (Product $p) => [
+                'kind' => 'product',
                 'id' => $p->id,
                 'product_code' => $p->product_code,
                 'name' => $p->name,
+                'condition' => $p->condition ?? 'brand_new',
+                'condition_label' => $p->condition_label,
+                'is_pre_owned' => $p->is_pre_owned,
                 'category_id' => $p->category_id,
                 'category' => $p->category?->name,
                 'brand' => $p->brand?->name,
@@ -47,6 +81,7 @@ class PosController extends Controller
                 'quantity' => (int) $p->quantity,
                 'status_badge' => $p->status_badge,
             ])->values(),
+            'bundles' => $bundles,
             'current_page' => $paginator->currentPage(),
             'last_page' => $paginator->lastPage(),
             'total' => $paginator->total(),
@@ -63,7 +98,9 @@ class PosController extends Controller
             'amount_paid' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:products,id'],
+            'items.*.type' => ['nullable', 'in:product,bundle'],
+            'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'items.*.bundle_id' => ['nullable', 'integer', 'exists:pc_bundles,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
         ]);
 
@@ -71,21 +108,73 @@ class PosController extends Controller
 
         $sale = DB::transaction(function () use ($data, $stock, $taxRate) {
             $subtotal = 0;
-            $preparedItems = [];
+            $preparedLines = [];
+            $neededProductIds = [];
 
-            foreach ($data['items'] as $row) {
-                $product = Product::lockForUpdate()->findOrFail($row['product_id']);
+            foreach ($data['items'] as $index => $row) {
                 $qty = (int) $row['quantity'];
-                $lineSubtotal = round((float) $product->selling_price * $qty, 2);
-                $subtotal += $lineSubtotal;
+                $type = $row['type'] ?? 'product';
 
-                $preparedItems[] = [
-                    'product' => $product,
-                    'quantity' => $qty,
-                    'unit_price' => (float) $product->selling_price,
-                    'subtotal' => $lineSubtotal,
-                ];
+                if ($type === 'bundle') {
+                    $bundleId = $row['bundle_id'] ?? null;
+                    if (! $bundleId) {
+                        throw ValidationException::withMessages(["items.{$index}.bundle_id" => 'Bundle ID is required.']);
+                    }
+
+                    $bundle = PcBundle::with('items')->findOrFail($bundleId);
+                    if (! $bundle->is_active || $bundle->trashed() || $bundle->items->isEmpty()) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.bundle_id" => "PC bundle {$bundle->name} is currently unavailable.",
+                        ]);
+                    }
+
+                    foreach ($bundle->items as $component) {
+                        $neededProductIds[] = (int) $component->product_id;
+                    }
+
+                    $lineSubtotal = round((float) $bundle->selling_price * $qty, 2);
+                    $subtotal += $lineSubtotal;
+
+                    $preparedLines[] = [
+                        'type' => 'bundle',
+                        'bundle' => $bundle,
+                        'quantity' => $qty,
+                        'unit_price' => (float) $bundle->selling_price,
+                        'subtotal' => $lineSubtotal,
+                    ];
+                } else {
+                    $productId = $row['product_id'] ?? null;
+                    if (! $productId) {
+                        throw ValidationException::withMessages(["items.{$index}.product_id" => 'Product ID is required.']);
+                    }
+
+                    $neededProductIds[] = (int) $productId;
+
+                    $preparedLines[] = [
+                        'type' => 'product',
+                        'product_id' => (int) $productId,
+                        'quantity' => $qty,
+                    ];
+                }
             }
+
+            $uniqueIds = array_values(array_unique($neededProductIds));
+            sort($uniqueIds);
+            $lockedProducts = Product::whereIn('id', $uniqueIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            foreach ($preparedLines as $idx => &$line) {
+                if ($line['type'] === 'product') {
+                    $product = $lockedProducts->get($line['product_id']);
+                    if (! $product) {
+                        throw ValidationException::withMessages(["items.{$idx}.product_id" => 'Selected product is no longer available.']);
+                    }
+                    $line['product'] = $product;
+                    $line['unit_price'] = (float) $product->selling_price;
+                    $line['subtotal'] = round($line['unit_price'] * $line['quantity'], 2);
+                    $subtotal += $line['subtotal'];
+                }
+            }
+            unset($line);
 
             $discount = min((float) ($data['discount'] ?? 0), $subtotal);
             $taxable = max(0, $subtotal - $discount);
@@ -115,23 +204,70 @@ class PosController extends Controller
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            foreach ($preparedItems as $item) {
-                $stock->stockOut(
-                    $item['product'],
-                    $item['quantity'],
-                    "POS Sale {$invoice}",
-                    auth()->id()
-                );
+            foreach ($preparedLines as $line) {
+                if ($line['type'] === 'bundle') {
+                    /** @var PcBundle $bundle */
+                    $bundle = $line['bundle'];
+                    $snapshot = [];
 
-                SaleItem::create([
-                    'sale_id' => $sale->id,
-                    'product_id' => $item['product']->id,
-                    'product_name' => $item['product']->name,
-                    'product_code' => $item['product']->product_code,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['unit_price'],
-                    'subtotal' => $item['subtotal'],
-                ]);
+                    foreach ($bundle->items as $component) {
+                        $compProduct = $lockedProducts->get($component->product_id);
+                        if (! $compProduct || $compProduct->trashed()) {
+                            throw ValidationException::withMessages([
+                                'items' => "A component required by {$bundle->name} is unavailable.",
+                            ]);
+                        }
+
+                        $deductQty = $line['quantity'] * (int) $component->quantity;
+                        $stock->stockOut(
+                            $compProduct,
+                            $deductQty,
+                            "POS Bundle Sale {$invoice} ({$bundle->bundle_code})",
+                            auth()->id()
+                        );
+
+                        $snapshot[] = [
+                            'product_id' => $compProduct->id,
+                            'product_name' => $compProduct->name,
+                            'product_code' => $compProduct->product_code,
+                            'qty_per_bundle' => (int) $component->quantity,
+                        ];
+                    }
+
+                    SaleItem::create([
+                        'sale_id' => $sale->id,
+                        'product_id' => null,
+                        'pc_bundle_id' => $bundle->id,
+                        'product_name' => $bundle->name,
+                        'product_code' => $bundle->bundle_code,
+                        'condition' => $bundle->condition,
+                        'quantity' => $line['quantity'],
+                        'unit_price' => $line['unit_price'],
+                        'subtotal' => $line['subtotal'],
+                        'bundle_components' => $snapshot,
+                    ]);
+                } else {
+                    /** @var Product $product */
+                    $product = $line['product'];
+                    $stock->stockOut(
+                        $product,
+                        $line['quantity'],
+                        "POS Sale {$invoice}",
+                        auth()->id()
+                    );
+
+                    SaleItem::create([
+                        'sale_id' => $sale->id,
+                        'product_id' => $product->id,
+                        'pc_bundle_id' => null,
+                        'product_name' => $product->name,
+                        'product_code' => $product->product_code,
+                        'condition' => $product->condition ?? 'brand_new',
+                        'quantity' => $line['quantity'],
+                        'unit_price' => $line['unit_price'],
+                        'subtotal' => $line['subtotal'],
+                    ]);
+                }
             }
 
             AuditLog::record(
@@ -157,7 +293,14 @@ class PosController extends Controller
             ->with('success', "Sale {$sale->invoice_number} completed successfully.");
     }
 
-    private function productQuery(Request $r)
+    private function resolveScope(Request $r): string
+    {
+        $scope = (string) $r->query('scope', 'all');
+
+        return in_array($scope, ['all', 'brand_new', 'pre_owned', 'bundles'], true) ? $scope : 'all';
+    }
+
+    private function productQuery(Request $r, string $scope = 'all')
     {
         $term = trim((string) $r->query('q', ''));
         $cat = $r->query('cat');
@@ -165,9 +308,43 @@ class PosController extends Controller
 
         return Product::with(['category', 'brand', 'barcodes'])
             ->search($term !== '' ? $term : null)
+            ->when(in_array($scope, ['brand_new', 'pre_owned'], true), fn ($q) => $q->where('condition', $scope))
             ->when(filled($cat) && $cat !== 'all', fn ($q) => $q->where('category_id', $cat))
             ->when($inStockOnly, fn ($q) => $q->where('quantity', '>', 0))
             ->orderBy('name');
+    }
+
+    private function bundleList(Request $r, bool $inStockOnly)
+    {
+        $term = trim((string) $r->query('q', ''));
+
+        return PcBundle::with('items.product')
+            ->where('is_active', true)
+            ->search($term !== '' ? $term : null)
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (PcBundle $b) => ! $inStockOnly || $b->available_quantity > 0)
+            ->map(function (PcBundle $b) {
+                $qty = $b->available_quantity;
+
+                return [
+                    'kind' => 'bundle',
+                    'id' => $b->id,
+                    'product_code' => $b->bundle_code,
+                    'name' => $b->name,
+                    'condition' => $b->condition,
+                    'condition_label' => $b->condition_label,
+                    'is_pre_owned' => $b->is_pre_owned,
+                    'image_url' => $b->image_url,
+                    'placeholder_icon' => 'bi-pc-display',
+                    'selling_price' => (float) $b->selling_price,
+                    'quantity' => $qty,
+                    'status_badge' => $b->status_badge,
+                    'components_summary' => $b->items->map(fn ($i) => "{$i->quantity}x " . ($i->product?->name ?? 'Part'))->implode(', '),
+                    'components_count' => $b->items->count(),
+                ];
+            })
+            ->values();
     }
 
     private function newInvoiceNumber(): string

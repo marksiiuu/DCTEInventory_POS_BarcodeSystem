@@ -62,14 +62,27 @@ class SaleController extends Controller
             }
 
             foreach ($locked->items as $item) {
-                $stock->stockIn(
-                    $item->product_id,
-                    $item->quantity,
-                    "Void/Return {$locked->invoice_number}: {$data['void_reason']}",
-                    auth()->id(),
-                    null,
-                    true
-                );
+                if ($item->pc_bundle_id || ! empty($item->bundle_components)) {
+                    foreach ((array) $item->bundle_components as $comp) {
+                        $stock->stockIn(
+                            (int) $comp['product_id'],
+                            (int) $item->quantity * (int) $comp['qty_per_bundle'],
+                            "Void/Return {$locked->invoice_number} (Bundle {$item->product_code}): {$data['void_reason']}",
+                            auth()->id(),
+                            null,
+                            true
+                        );
+                    }
+                } elseif ($item->product_id) {
+                    $stock->stockIn(
+                        $item->product_id,
+                        $item->quantity,
+                        "Void/Return {$locked->invoice_number}: {$data['void_reason']}",
+                        auth()->id(),
+                        null,
+                        true
+                    );
+                }
             }
 
             $locked->update([

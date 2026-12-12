@@ -68,13 +68,13 @@
         </div>
       </div>
 
-      <!-- Category Filter Tabs + In Stock Toggle -->
-      <div class="d-flex flex-wrap flex-md-nowrap align-items-start justify-content-between gap-2 gap-md-3 mt-3">
-        <div class="pos-cat-tabs" id="categoryTabs">
-          <button type="button" class="btn btn-sm btn-dark cat-tab active" data-cat="all">All</button>
-          @foreach($categories as $cat)
-            <button type="button" class="btn btn-sm btn-outline-secondary cat-tab" data-cat="{{ $cat->id }}">{{ $cat->name }}</button>
-          @endforeach
+      <!-- Scope Tabs + In Stock Toggle -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <div class="d-flex flex-wrap gap-1" id="posScopeTabs">
+          <button type="button" class="btn btn-sm {{ $scope === 'all' ? 'btn-dcte' : 'btn-outline-secondary' }} scope-tab" data-scope="all">All Items</button>
+          <button type="button" class="btn btn-sm {{ $scope === 'brand_new' ? 'btn-dcte' : 'btn-outline-secondary' }} scope-tab" data-scope="brand_new">Brand New</button>
+          <button type="button" class="btn btn-sm {{ $scope === 'pre_owned' ? 'btn-dcte' : 'btn-outline-secondary' }} scope-tab" data-scope="pre_owned">Pre-Owned</button>
+          <button type="button" class="btn btn-sm {{ $scope === 'bundles' ? 'btn-dcte' : 'btn-outline-secondary' }} scope-tab" data-scope="bundles">PC Bundles</button>
         </div>
         <div class="pos-in-stock-wrap">
           <div class="form-check form-switch">
@@ -83,11 +83,76 @@
           </div>
         </div>
       </div>
+
+      <!-- Category Filter Tabs -->
+      <div class="mt-2 pt-2 border-top {{ $scope === 'bundles' ? 'd-none' : '' }}" id="posCategoryRow">
+        <div class="pos-cat-tabs" id="categoryTabs">
+          <button type="button" class="btn btn-sm btn-dark cat-tab active" data-cat="all">All Categories</button>
+          @foreach($categories as $cat)
+            <button type="button" class="btn btn-sm btn-outline-secondary cat-tab" data-cat="{{ $cat->id }}">{{ $cat->name }}</button>
+          @endforeach
+        </div>
+      </div>
     </div>
 
     <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3" id="posProductGrid">
+      @foreach($bundles as $b)
+        <div class="col pos-product-card"
+             data-kind="bundle"
+             data-item-id="{{ $b['id'] }}">
+          <div class="card h-100 overflow-hidden {{ $b['quantity'] <= 0 ? 'opacity-50' : '' }}">
+            <div class="pos-card-media position-relative d-flex align-items-center justify-content-center">
+              @if($b['image_url'])
+                <img src="{{ $b['image_url'] }}" alt="{{ $b['name'] }}" loading="lazy" class="w-100 h-100 object-fit-contain p-2">
+              @else
+                <i class="bi bi-pc-display fs-1 text-secondary opacity-50"></i>
+              @endif
+              <span class="badge bg-white text-dark border font-monospace shadow-sm position-absolute top-0 start-0 m-2">{{ $b['product_code'] }}</span>
+              <span class="badge bg-{{ $b['status_badge'] }} shadow-sm position-absolute top-0 end-0 m-2">{{ $b['quantity'] }} left</span>
+              <div class="position-absolute bottom-0 start-0 m-2 d-flex flex-wrap gap-1">
+                <span class="badge text-bg-primary shadow-sm">PC BUNDLE</span>
+                @if($b['is_pre_owned'])
+                  <span class="badge bg-warning text-dark shadow-sm">PRE-OWNED</span>
+                @endif
+                <span class="badge text-bg-success shadow-sm d-none pos-in-cart-badge">
+                  <i class="bi bi-check-circle-fill me-1"></i>In cart: <span class="pos-in-cart-qty">0</span>
+                </span>
+              </div>
+            </div>
+            <div class="card-body d-flex flex-column justify-content-between p-3">
+              <div>
+                <h6 class="fw-bold mb-1 small pos-card-title" title="{{ $b['name'] }}">{{ $b['name'] }}</h6>
+                <div class="text-muted text-truncate" style="font-size:.75rem;" title="{{ $b['components_summary'] }}">{{ $b['components_count'] }} parts: {{ $b['components_summary'] }}</div>
+              </div>
+              <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
+                <span class="fw-bold text-dark">{{ $currency }}{{ number_format($b['selling_price'], 2) }}</span>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-dcte add-to-cart-btn"
+                  data-kind="bundle"
+                  data-id="{{ $b['id'] }}"
+                  data-code="{{ $b['product_code'] }}"
+                  data-name="{{ $b['name'] }}"
+                  data-image="{{ $b['image_url'] ?? '' }}"
+                  data-icon="bi-pc-display"
+                  data-price="{{ (float) $b['selling_price'] }}"
+                  data-stock="{{ (int) $b['quantity'] }}"
+                  data-pre-owned="{{ $b['is_pre_owned'] ? '1' : '0' }}"
+                  data-components="{{ $b['components_summary'] }}"
+                  {{ $b['quantity'] <= 0 ? 'disabled' : '' }}
+                >
+                  <i class="bi bi-plus-lg"></i> Add
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      @endforeach
+
       @foreach($products as $p)
         <div class="col pos-product-card"
+             data-kind="product"
+             data-item-id="{{ $p->id }}"
              data-product-id="{{ $p->id }}"
              data-cat="{{ $p->category_id }}"
              data-search="{{ strtolower($p->name . ' ' . $p->product_code . ' ' . $p->barcode . ' ' . $p->barcodes->pluck('barcode')->implode(' ') . ' ' . ($p->brand?->name ?? '')) }}">
@@ -100,9 +165,14 @@
               @endif
               <span class="badge bg-white text-dark border font-monospace shadow-sm position-absolute top-0 start-0 m-2">{{ $p->product_code }}</span>
               <span class="badge bg-{{ $p->status_badge }} shadow-sm position-absolute top-0 end-0 m-2">{{ $p->quantity }} left</span>
-              <span class="badge text-bg-success shadow-sm position-absolute bottom-0 start-0 m-2 d-none pos-in-cart-badge">
-                <i class="bi bi-check-circle-fill me-1"></i>In cart: <span class="pos-in-cart-qty">0</span>
-              </span>
+              <div class="position-absolute bottom-0 start-0 m-2 d-flex flex-wrap gap-1">
+                @if($p->is_pre_owned)
+                  <span class="badge bg-warning text-dark shadow-sm">PRE-OWNED</span>
+                @endif
+                <span class="badge text-bg-success shadow-sm d-none pos-in-cart-badge">
+                  <i class="bi bi-check-circle-fill me-1"></i>In cart: <span class="pos-in-cart-qty">0</span>
+                </span>
+              </div>
             </div>
             <div class="card-body d-flex flex-column justify-content-between p-3">
               <div>
@@ -114,6 +184,7 @@
                 <button
                   type="button"
                   class="btn btn-sm btn-dcte add-to-cart-btn"
+                  data-kind="product"
                   data-id="{{ $p->id }}"
                   data-code="{{ $p->product_code }}"
                   data-name="{{ $p->name }}"
@@ -122,6 +193,7 @@
                   data-icon="{{ $p->placeholder_icon }}"
                   data-price="{{ (float) $p->selling_price }}"
                   data-stock="{{ (int) $p->quantity }}"
+                  data-pre-owned="{{ $p->is_pre_owned ? '1' : '0' }}"
                   {{ $p->quantity <= 0 ? 'disabled' : '' }}
                 >
                   <i class="bi bi-plus-lg"></i> Add
@@ -134,7 +206,7 @@
     </div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3" id="posCatalogFooter">
-      <small class="text-muted" id="posGridStatus">Showing {{ $products->count() }} of {{ $products->total() }} products</small>
+      <small class="text-muted" id="posGridStatus">Showing {{ $products->count() + $bundles->count() }} of {{ $products->total() + $bundles->count() }} items</small>
       <button type="button" id="posLoadMoreBtn" class="btn btn-sm btn-outline-primary {{ $products->hasMorePages() ? '' : 'd-none' }}">
         <i class="bi bi-arrow-down-circle me-1"></i>Load More Products
       </button>
@@ -305,6 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const cart = [];
 
   let activeCat = 'all';
+  let activeScope = @json($scope);
   let currentPage = {{ $products->currentPage() }};
   let hasMorePages = @json($products->hasMorePages());
   let totalProducts = {{ $products->total() }};
@@ -314,10 +387,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function syncProductCardsWithCart() {
-    const qtyById = new Map(cart.map(item => [Number(item.id), Number(item.quantity)]));
+    const qtyByKey = new Map(cart.map(item => [`${item.kind}:${item.id}`, Number(item.quantity)]));
     document.querySelectorAll('.pos-product-card').forEach(card => {
-      const id = Number(card.dataset.productId);
-      const qty = qtyById.get(id) || 0;
+      const kind = card.dataset.kind || 'product';
+      const id = Number(card.dataset.itemId || card.dataset.productId);
+      const qty = qtyByKey.get(`${kind}:${id}`) || 0;
       const inCart = qty > 0;
       card.classList.toggle('is-in-cart', inCart);
 
@@ -350,13 +424,15 @@ document.addEventListener('DOMContentLoaded', () => {
     clearError();
     if (p.stock <= 0) return showError(`${p.name} is out of stock.`);
 
-    const existing = cart.find(i => i.id === p.id);
+    const kind = p.kind || 'product';
+    const existing = cart.find(i => i.kind === kind && i.id === p.id);
     if (existing) {
       if (existing.quantity + 1 > p.stock) return showError(`Only ${p.stock} unit(s) available for ${p.name}.`);
       existing.quantity += 1;
     } else {
       cart.push({
         ...p,
+        kind,
         quantity: 1,
       });
     }
@@ -384,7 +460,15 @@ document.addEventListener('DOMContentLoaded', () => {
       row.className = 'border rounded-3 p-2 bg-white';
       const thumb = item.image
         ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" class="w-100 h-100 object-fit-contain p-1">`
-        : `<i class="bi ${esc(item.icon || 'bi-box-seam')} fs-5 text-secondary"></i>`;
+        : `<i class="bi ${esc(item.icon || (item.kind === 'bundle' ? 'bi-pc-display' : 'bi-box-seam'))} fs-5 text-secondary"></i>`;
+
+      const badges = [
+        item.kind === 'bundle' ? '<span class="badge text-bg-primary me-1" style="font-size:.65rem;">BUNDLE</span>' : '',
+        item.is_pre_owned ? '<span class="badge bg-warning text-dark me-1" style="font-size:.65rem;">PRE-OWNED</span>' : '',
+      ].join('');
+      const componentsLine = item.kind === 'bundle' && item.components
+        ? `<div class="text-muted text-truncate" style="font-size:.7rem;" title="${esc(item.components)}">${esc(item.components)}</div>`
+        : '';
 
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
@@ -393,8 +477,9 @@ document.addEventListener('DOMContentLoaded', () => {
               ${thumb}
             </div>
             <div class="min-w-0">
-              <div class="fw-semibold small text-truncate">${esc(item.name)}</div>
+              <div class="fw-semibold small text-truncate">${badges}${esc(item.name)}</div>
               <div class="text-muted" style="font-size:.75rem;">${fmt(item.price)} each · ${item.stock} left</div>
+              ${componentsLine}
             </div>
           </div>
           <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-btn" data-idx="${idx}"><i class="bi bi-x-lg"></i></button>
@@ -460,14 +545,23 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function buildProductCard(p) {
+    const isBundle = (p.kind || 'product') === 'bundle';
     const col = document.createElement('div');
     col.className = 'col pos-product-card';
-    col.dataset.productId = String(p.id);
-    col.dataset.cat = String(p.category_id);
+    col.dataset.kind = isBundle ? 'bundle' : 'product';
+    col.dataset.itemId = String(p.id);
+    if (!isBundle) {
+      col.dataset.productId = String(p.id);
+      col.dataset.cat = String(p.category_id);
+    }
 
     const mediaHtml = p.image_url
       ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" class="w-100 h-100 object-fit-contain p-2">`
-      : `<i class="bi ${esc(p.placeholder_icon || 'bi-box-seam')} fs-1 text-secondary opacity-50"></i>`;
+      : `<i class="bi ${esc(p.placeholder_icon || (isBundle ? 'bi-pc-display' : 'bi-box-seam'))} fs-1 text-secondary opacity-50"></i>`;
+
+    const subtitle = isBundle
+      ? `${Number(p.components_count || 0)} parts: ${esc(p.components_summary || '')}`
+      : `${esc(p.brand || '')} · ${esc(p.category || '')}`;
 
     col.innerHTML = `
       <div class="card h-100 overflow-hidden ${p.quantity <= 0 ? 'opacity-50' : ''}">
@@ -475,28 +569,35 @@ document.addEventListener('DOMContentLoaded', () => {
           ${mediaHtml}
           <span class="badge bg-white text-dark border font-monospace shadow-sm position-absolute top-0 start-0 m-2">${esc(p.product_code)}</span>
           <span class="badge bg-${esc(p.status_badge)} shadow-sm position-absolute top-0 end-0 m-2">${Number(p.quantity)} left</span>
-          <span class="badge text-bg-success shadow-sm position-absolute bottom-0 start-0 m-2 d-none pos-in-cart-badge">
-            <i class="bi bi-check-circle-fill me-1"></i>In cart: <span class="pos-in-cart-qty">0</span>
-          </span>
+          <div class="position-absolute bottom-0 start-0 m-2 d-flex flex-wrap gap-1">
+            ${isBundle ? '<span class="badge text-bg-primary shadow-sm">PC BUNDLE</span>' : ''}
+            ${p.is_pre_owned ? '<span class="badge bg-warning text-dark shadow-sm">PRE-OWNED</span>' : ''}
+            <span class="badge text-bg-success shadow-sm d-none pos-in-cart-badge">
+              <i class="bi bi-check-circle-fill me-1"></i>In cart: <span class="pos-in-cart-qty">0</span>
+            </span>
+          </div>
         </div>
         <div class="card-body d-flex flex-column justify-content-between p-3">
           <div>
             <h6 class="fw-bold mb-1 small pos-card-title" title="${esc(p.name)}">${esc(p.name)}</h6>
-            <div class="text-muted text-truncate" style="font-size:.75rem;">${esc(p.brand || '')} · ${esc(p.category || '')}</div>
+            <div class="text-muted text-truncate" style="font-size:.75rem;" title="${subtitle}">${subtitle}</div>
           </div>
           <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
             <span class="fw-bold text-dark">${fmt(p.selling_price)}</span>
             <button
               type="button"
               class="btn btn-sm btn-dcte add-to-cart-btn"
+              data-kind="${isBundle ? 'bundle' : 'product'}"
               data-id="${p.id}"
               data-code="${esc(p.product_code)}"
               data-name="${esc(p.name)}"
               data-barcode="${esc(p.barcode || '')}"
               data-image="${esc(p.image_url || '')}"
-              data-icon="${esc(p.placeholder_icon || 'bi-box-seam')}"
+              data-icon="${esc(p.placeholder_icon || (isBundle ? 'bi-pc-display' : 'bi-box-seam'))}"
               data-price="${Number(p.selling_price)}"
               data-stock="${Number(p.quantity)}"
+              data-pre-owned="${p.is_pre_owned ? '1' : '0'}"
+              data-components="${esc(p.components_summary || '')}"
               ${p.quantity <= 0 ? 'disabled' : ''}
             >
               <i class="bi bi-plus-lg"></i> Add
@@ -511,7 +612,8 @@ document.addEventListener('DOMContentLoaded', () => {
   async function fetchCatalog(page = 1, append = false) {
     const q = document.getElementById('posSearch').value.trim();
     const inStock = document.getElementById('inStockOnly').checked ? 1 : 0;
-    const url = `${productsApiUrl}?q=${encodeURIComponent(q)}&cat=${encodeURIComponent(activeCat)}&in_stock=${inStock}&page=${page}`;
+    const catParam = activeScope === 'bundles' ? 'all' : activeCat;
+    const url = `${productsApiUrl}?q=${encodeURIComponent(q)}&scope=${encodeURIComponent(activeScope)}&cat=${encodeURIComponent(catParam)}&in_stock=${inStock}&page=${page}`;
     const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
     if (!res.ok) return;
     const data = await res.json();
@@ -519,18 +621,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const grid = document.getElementById('posProductGrid');
     if (!append) grid.innerHTML = '';
 
-    if (!append && data.items.length === 0) {
+    const bundlesList = Array.isArray(data.bundles) ? data.bundles : [];
+    const itemsList = Array.isArray(data.items) ? data.items : [];
+
+    if (!append && bundlesList.length === 0 && itemsList.length === 0) {
       grid.innerHTML = '<div class="col-12"><div class="card card-body text-center text-muted py-4">No products match your search.</div></div>';
     } else {
-      data.items.forEach(item => grid.appendChild(buildProductCard(item)));
+      if (!append) {
+        bundlesList.forEach(b => grid.appendChild(buildProductCard(b)));
+      }
+      itemsList.forEach(item => grid.appendChild(buildProductCard(item)));
     }
 
     currentPage = data.current_page;
     hasMorePages = Boolean(data.has_more);
-    totalProducts = Number(data.total || 0);
+    totalProducts = Number(data.total || 0) + (!append ? bundlesList.length : 0);
 
     const shown = grid.querySelectorAll('.pos-product-card').length;
-    document.getElementById('posGridStatus').textContent = `Showing ${shown} of ${totalProducts} products`;
+    document.getElementById('posGridStatus').textContent = `Showing ${shown} of ${totalProducts} items`;
     document.getElementById('posLoadMoreBtn').classList.toggle('d-none', !hasMorePages);
     syncProductCardsWithCart();
   }
@@ -539,6 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = e.target.closest('.add-to-cart-btn');
     if (!btn || btn.disabled) return;
     addProduct({
+      kind: btn.dataset.kind || 'product',
       id: Number(btn.dataset.id),
       code: btn.dataset.code,
       name: btn.dataset.name,
@@ -546,6 +655,22 @@ document.addEventListener('DOMContentLoaded', () => {
       icon: btn.dataset.icon || 'bi-box-seam',
       price: Number(btn.dataset.price),
       stock: Number(btn.dataset.stock),
+      is_pre_owned: btn.dataset.preOwned === '1',
+      components: btn.dataset.components || '',
+    });
+  });
+
+  document.querySelectorAll('.scope-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      activeScope = tab.dataset.scope;
+      document.querySelectorAll('.scope-tab').forEach(t => {
+        t.classList.remove('btn-dcte');
+        t.classList.add('btn-outline-secondary');
+      });
+      tab.classList.remove('btn-outline-secondary');
+      tab.classList.add('btn-dcte');
+      document.getElementById('posCategoryRow')?.classList.toggle('d-none', activeScope === 'bundles');
+      fetchCatalog(1, false);
     });
   });
 
@@ -604,6 +729,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return false;
     }
     addProduct({
+      kind: 'product',
       id: data.product.id,
       code: data.product.product_code,
       name: data.product.name,
@@ -611,6 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
       icon: data.product.placeholder_icon || 'bi-box-seam',
       price: data.product.selling_price,
       stock: data.product.quantity,
+      is_pre_owned: Boolean(data.product.is_pre_owned),
     });
     flashProductCard(data.product.id);
     return true;
@@ -683,7 +810,15 @@ document.addEventListener('DOMContentLoaded', () => {
     cart.forEach(item => {
       const thumb = item.image
         ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-100 h-100 object-fit-contain p-1">`
-        : `<i class="bi ${esc(item.icon || 'bi-box-seam')} text-secondary"></i>`;
+        : `<i class="bi ${esc(item.icon || (item.kind === 'bundle' ? 'bi-pc-display' : 'bi-box-seam'))} text-secondary"></i>`;
+
+      const badges = [
+        item.kind === 'bundle' ? '<span class="badge text-bg-primary me-1" style="font-size:.65rem;">BUNDLE</span>' : '',
+        item.is_pre_owned ? '<span class="badge bg-warning text-dark me-1" style="font-size:.65rem;">PRE-OWNED</span>' : '',
+      ].join('');
+      const compLine = item.kind === 'bundle' && item.components
+        ? `<div class="text-muted" style="font-size:.72rem;">Includes: ${esc(item.components)}</div>`
+        : '';
 
       const row = document.createElement('div');
       row.className = 'd-flex justify-content-between align-items-center gap-2 border rounded-3 p-2';
@@ -693,8 +828,9 @@ document.addEventListener('DOMContentLoaded', () => {
             ${thumb}
           </div>
           <div class="min-w-0">
-            <div class="fw-semibold small text-truncate">${esc(item.name)}</div>
+            <div class="fw-semibold small text-truncate">${badges}${esc(item.name)}</div>
             <div class="text-muted" style="font-size:.75rem;">${esc(item.code)} · ${item.quantity} × ${fmt(item.price)}</div>
+            ${compLine}
           </div>
         </div>
         <div class="fw-bold small text-nowrap">${fmt(item.price * item.quantity)}</div>
@@ -733,10 +869,9 @@ document.addEventListener('DOMContentLoaded', () => {
           discount: Number(document.getElementById('discountInput').value || 0),
           amount_paid: Number(document.getElementById('amountPaidInput').value || 0),
           notes: document.getElementById('checkoutNotes').value.trim() || null,
-          items: cart.map(i => ({
-            product_id: i.id,
-            quantity: i.quantity,
-          })),
+          items: cart.map(i => i.kind === 'bundle'
+            ? { type: 'bundle', bundle_id: i.id, quantity: i.quantity }
+            : { type: 'product', product_id: i.id, quantity: i.quantity }),
         }),
       });
       const data = await res.json();

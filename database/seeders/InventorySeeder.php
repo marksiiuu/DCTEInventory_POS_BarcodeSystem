@@ -36,12 +36,18 @@ class InventorySeeder extends Seeder
                 $relImg = ltrim((string) ($row['img'] ?? ''), '/');
                 $imagePath = ($relImg !== '' && Storage::disk('public')->exists($relImg)) ? $relImg : null;
 
+                $rawCondition = strtolower(trim((string) ($row['condition'] ?? 'new')));
+                $condition = in_array($rawCondition, ['used', 'pre_owned', 'pre-owned', 'trade_in', 'trade-in', 'secondhand'], true)
+                    ? 'pre_owned'
+                    : 'brand_new';
+
                 $product = Product::create([
                     'product_code'        => sprintf('DCTE-%04d', $index + 1),
                     'name'                => trim((string) $row['name']),
                     'category_id'         => Category::firstOrCreate(['name' => $categoryName])->id,
                     'brand_id'            => Brand::firstOrCreate(['name' => $brandName])->id,
                     'model'               => $model,
+                    'condition'           => $condition,
                     'barcode'             => null,
                     'image_path'          => $imagePath,
                     'selling_price'       => (float) ($row['price'] ?? 0),

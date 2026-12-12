@@ -290,6 +290,12 @@
       <a href="{{ route('products.index') }}" title="Inventory Management" class="nav-item-link {{ request()->routeIs('products.index', 'products.show', 'products.edit', 'categories.*', 'brands.*') ? 'active' : '' }}">
         <i class="bi bi-box-seam"></i><span>Inventory Management</span>
       </a>
+      <a href="{{ route('pre-owned.index') }}" title="Pre-Owned / Trade-Ins" class="nav-item-link {{ request()->routeIs('pre-owned.*') ? 'active' : '' }}">
+        <i class="bi bi-arrow-repeat"></i><span>Pre-Owned / Trade-Ins</span>
+      </a>
+      <a href="{{ route('bundles.index') }}" title="PC Bundles" class="nav-item-link {{ request()->routeIs('bundles.*') ? 'active' : '' }}">
+        <i class="bi bi-pc-display"></i><span>PC Bundles</span>
+      </a>
       <a href="{{ route('products.create') }}" title="Product Registration" class="nav-item-link {{ request()->routeIs('products.create') ? 'active' : '' }}">
         <i class="bi bi-plus-square"></i><span>Product Registration</span>
       </a>
