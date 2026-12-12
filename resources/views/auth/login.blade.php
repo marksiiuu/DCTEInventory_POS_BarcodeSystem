@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>Sign In — {{ config('app.name', 'DCTE Inventory') }}</title>
+        <title>Sign In | DCTE</title>
         <link rel="icon" type="image/png" href="{{ asset('images/dcte-logo.png') }}">
         <link rel="shortcut icon" href="{{ asset('images/dcte-logo.png') }}">
 
