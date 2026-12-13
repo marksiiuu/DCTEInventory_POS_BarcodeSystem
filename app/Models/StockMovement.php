@@ -26,9 +26,9 @@ class StockMovement extends Model
         'balance_before', 'balance_after', 'reason', 'reference',
     ];
 
-    // withTrashed: history must still show the product after it has been deleted.
+    // withTrashed: history must still show the product and employee even after archiving.
     public function product() { return $this->belongsTo(Product::class)->withTrashed(); }
-    public function user()    { return $this->belongsTo(User::class); }
+    public function user()    { return $this->belongsTo(User::class)->withTrashed(); }
 
     /** Signed change in units: +5, -2. Stock counts use before/after. */
     public function getDeltaAttribute(): int

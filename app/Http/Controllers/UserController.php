@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\{DB, Hash, Schema};
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -24,7 +24,10 @@ class UserController extends Controller
     {
         $this->ensureRolesExist();
 
-        $users = User::with('roles')
+        $isArchived = $r->query('status') === 'archived';
+
+        $users = ($isArchived ? User::onlyTrashed() : User::query())
+            ->with('roles')
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$r->q}%")
                 ->orWhere('username', 'like', "%{$r->q}%")
@@ -39,11 +42,12 @@ class UserController extends Controller
             'admins' => User::role('Admin')->count(),
             'cashiers' => User::role('Cashier')->count(),
             'inventory' => User::role('Inventory Staff')->count(),
+            'archived' => User::onlyTrashed()->count(),
         ];
 
         $roles = self::ROLES;
 
-        return view('users.index', compact('users', 'roles', 'counts'));
+        return view('users.index', compact('users', 'roles', 'counts', 'isArchived'));
     }
 
     public function store(Request $r)
@@ -93,6 +97,10 @@ class UserController extends Controller
             'password' => ['nullable', 'confirmed', Password::defaults()],
         ]);
 
+        if ($user->hasRole('Admin') && $data['role'] !== 'Admin' && User::role('Admin')->count() <= 1) {
+            return redirect()->route('users.index')->with('error', 'Cannot change the role of the last remaining Admin.');
+        }
+
         $user->name = $data['name'];
         $user->username = $data['username'];
         $user->email = $data['email'] ?? null;
@@ -110,15 +118,69 @@ class UserController extends Controller
     public function destroy(User $user)
     {
         if ($user->id === auth()->id()) {
-            return redirect()->route('users.index')->with('error', 'You cannot delete your own active account.');
+            return redirect()->route('users.index')->with('error', 'You cannot archive your own active account.');
+        }
+
+        if ($user->hasRole('Admin') && User::role('Admin')->count() <= 1) {
+            return redirect()->route('users.index')->with('error', 'Cannot archive the last remaining Admin.');
         }
 
         $label = "{$user->name} (@{$user->username})";
-        $user->delete();
 
-        AuditLog::record('User Management', 'deleted', "Deleted employee {$label}");
+        DB::transaction(function () use ($user) {
+            $user->setRememberToken(null);
+            $user->save();
 
-        return redirect()->route('users.index')->with('success', "Employee {$label} deleted.");
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $user->id)->delete();
+            }
+
+            $user->delete();
+        });
+
+        AuditLog::record('User Management', 'archived', "Archived employee {$label}");
+
+        return redirect()->route('users.index')->with('success', "Employee {$label} archived.");
+    }
+
+    public function restore(int $id)
+    {
+        $user = User::onlyTrashed()->findOrFail($id);
+        $user->restore();
+        $label = "{$user->name} (@{$user->username})";
+
+        AuditLog::record('User Management', 'restored', "Restored employee {$label} from archive");
+
+        return redirect()
+            ->route('users.index', ['status' => 'archived'])
+            ->with('success', "Employee {$label} restored to active accounts.");
+    }
+
+    public function forceDestroy(int $id)
+    {
+        $user = User::onlyTrashed()->findOrFail($id);
+        $label = "{$user->name} (@{$user->username})";
+
+        $hasHistory = DB::table('sales')->where('user_id', $user->id)->orWhere('voided_by', $user->id)->exists()
+            || DB::table('stock_movements')->where('user_id', $user->id)->exists()
+            || DB::table('audit_logs')->where('user_id', $user->id)->exists();
+
+        if ($hasHistory) {
+            return redirect()
+                ->route('users.index', ['status' => 'archived'])
+                ->with('error', "Cannot permanently delete {$user->name} because they have recorded sales, stock movements, or audit logs. Keep them archived instead.");
+        }
+
+        DB::transaction(function () use ($user) {
+            $user->syncRoles([]);
+            $user->forceDelete();
+        });
+
+        AuditLog::record('User Management', 'deleted', "Permanently deleted employee {$label}");
+
+        return redirect()
+            ->route('users.index', ['status' => 'archived'])
+            ->with('success', "Employee {$label} permanently deleted.");
     }
 
     private function ensureRolesExist(): void
