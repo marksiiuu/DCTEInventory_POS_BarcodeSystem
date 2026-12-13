@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Setting extends Model
 {
+    public const CACHE_KEY = 'dcte.settings';
+
     protected $fillable = ['key', 'value'];
 
     public const DEFAULTS = [
@@ -19,18 +22,28 @@ class Setting extends Model
         'receipt_footer' => 'Thank you for shopping at DCTE! Keep this receipt for warranty claims.',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget(self::CACHE_KEY));
+        static::deleted(fn () => Cache::forget(self::CACHE_KEY));
+    }
+
+    private static function storedMap(): array
+    {
+        return Cache::rememberForever(self::CACHE_KEY, fn () => self::pluck('value', 'key')->toArray());
+    }
+
     public static function allKeyed(): array
     {
-        $stored = self::pluck('value', 'key')->toArray();
-
-        return array_merge(self::DEFAULTS, $stored);
+        return array_merge(self::DEFAULTS, self::storedMap());
     }
 
     public static function getValue(string $key, ?string $default = null): ?string
     {
-        $row = self::where('key', $key)->first();
+        $stored = self::storedMap();
+        $value = array_key_exists($key, $stored) ? $stored[$key] : null;
 
-        return $row?->value ?? self::DEFAULTS[$key] ?? $default;
+        return $value ?? self::DEFAULTS[$key] ?? $default;
     }
 
     public static function setMany(array $pairs): void
@@ -38,5 +51,7 @@ class Setting extends Model
         foreach ($pairs as $key => $value) {
             self::updateOrCreate(['key' => $key], ['value' => $value]);
         }
+
+        Cache::forget(self::CACHE_KEY);
     }
 }

@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         gd \
         zip \
         opcache \
-    && a2enmod rewrite \
+    && a2enmod rewrite deflate headers \
     && echo "ServerName localhost" > /etc/apache2/conf-available/servername.conf \
     && a2enconf servername \
     && rm -rf /var/lib/apt/lists/*
@@ -70,7 +70,8 @@ RUN mkdir -p \
     && chown -R www-data:www-data storage bootstrap/cache \
     && cp docker/entrypoint.sh /usr/local/bin/entrypoint.sh \
     && sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
-    && chmod +x /usr/local/bin/entrypoint.sh
+    && chmod +x /usr/local/bin/entrypoint.sh \
+    && apache2ctl -t
 
 EXPOSE 10000
 

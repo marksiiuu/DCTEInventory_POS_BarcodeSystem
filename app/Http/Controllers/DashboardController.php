@@ -40,14 +40,7 @@ class DashboardController extends Controller
         $recent = StockMovement::with(['product', 'user'])
             ->latest()->latest('id')->limit(8)->get();
 
-        $salesSummary = [
-            'today_revenue' => (float) Sale::completed()->whereDate('created_at', today())->sum('total'),
-            'today_orders'  => Sale::completed()->whereDate('created_at', today())->count(),
-            'month_revenue' => (float) Sale::completed()
-                ->whereYear('created_at', now()->year)
-                ->whereMonth('created_at', now()->month)
-                ->sum('total'),
-        ];
+        [$salesSummary, $salesChart] = $this->salesMetrics();
 
         $recentSales = Sale::with('user')->withCount('items')->latest()->limit(5)->get();
 
@@ -59,33 +52,57 @@ class DashboardController extends Controller
             'flow'         => $this->lastSevenDays(),
             'salesSummary' => $salesSummary,
             'recentSales'  => $recentSales,
-            'salesChart'   => $this->lastSevenDaysSales(),
+            'salesChart'   => $salesChart,
             'currency'     => Setting::getValue('currency_symbol', '₱'),
         ]);
     }
 
-    /** Completed POS sales per day for the last 7 days (today included). */
-    private function lastSevenDaysSales(): array
+    /** Combine today/month totals and the 7-day sales chart into a single query. */
+    private function salesMetrics(): array
     {
+        $todayStart = now()->startOfDay();
+        $monthStart = now()->startOfMonth();
+        $sevenDaysStart = now()->subDays(6)->startOfDay();
+        $earliestStart = $monthStart->lt($sevenDaysStart) ? $monthStart : $sevenDaysStart;
+
         $days = [];
         for ($i = 6; $i >= 0; $i--) {
             $d = now()->subDays($i);
             $days[$d->toDateString()] = ['label' => $d->format('M j'), 'revenue' => 0.0, 'orders' => 0];
         }
 
+        $todayRevenue = 0.0;
+        $todayOrders = 0;
+        $monthRevenue = 0.0;
+
         Sale::completed()
-            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->where('created_at', '>=', $earliestStart)
             ->get(['total', 'created_at'])
-            ->each(function (Sale $s) use (&$days) {
-                $key = $s->created_at->toDateString();
-                if (! isset($days[$key])) {
-                    return;
+            ->each(function (Sale $s) use ($todayStart, $monthStart, &$todayRevenue, &$todayOrders, &$monthRevenue, &$days) {
+                $amount = (float) $s->total;
+                if ($s->created_at->year === $monthStart->year && $s->created_at->month === $monthStart->month) {
+                    $monthRevenue += $amount;
                 }
-                $days[$key]['revenue'] += (float) $s->total;
-                $days[$key]['orders'] += 1;
+                if ($s->created_at->isSameDay($todayStart)) {
+                    $todayRevenue += $amount;
+                    $todayOrders += 1;
+                }
+
+                $key = $s->created_at->toDateString();
+                if (isset($days[$key])) {
+                    $days[$key]['revenue'] += $amount;
+                    $days[$key]['orders'] += 1;
+                }
             });
 
-        return array_values($days);
+        return [
+            [
+                'today_revenue' => $todayRevenue,
+                'today_orders'  => $todayOrders,
+                'month_revenue' => $monthRevenue,
+            ],
+            array_values($days),
+        ];
     }
 
     /** Units added and removed per day for the last 7 days (today included). */
