@@ -24,7 +24,7 @@ class LikeSearch
 
     public static function where(Builder $query, string $column, string $term, string $boolean = 'and'): Builder
     {
-        $wrapped = $query->getQuery()->getGrammar()->wrap($column);
+        $wrapped = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
 
         $query->getQuery()->whereRaw(
             "{$wrapped} LIKE ? ESCAPE '" . self::ESCAPE . "'",
@@ -33,5 +33,24 @@ class LikeSearch
         );
 
         return $query;
+    }
+
+    /**
+     * Match rows where any listed column literally contains the search term.
+     *
+     * @param  list<string>  $columns
+     */
+    public static function whereAny(Builder $query, ?string $term, array $columns): Builder
+    {
+        $term = trim((string) $term);
+        if ($term === '' || $columns === []) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $w) use ($term, $columns) {
+            foreach ($columns as $idx => $column) {
+                self::where($w, $column, $term, $idx === 0 ? 'and' : 'or');
+            }
+        });
     }
 }

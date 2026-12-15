@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use App\Http\Controllers\UserController;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -14,7 +15,7 @@ trait MakesInventory
 
     protected function makeUserWithRole(string $role = 'Admin', array $attributes = []): User
     {
-        Role::firstOrCreate(['name' => $role, 'guard_name' => 'web']);
+        UserController::ensureRolesExist();
         $user = User::factory()->create($attributes);
         $user->assignRole($role);
 

@@ -62,22 +62,25 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:Admin|Manager|Cashier')->group(function () {
         Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
         Route::get('/pos/products', [PosController::class, 'products'])->name('pos.products');
+        Route::post('/pos/override-price', [PosController::class, 'overridePrice'])
+            ->middleware('can:override price')
+            ->name('pos.override-price');
         Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
         Route::get('/sales', [SaleController::class, 'index'])->name('sales.index');
         Route::get('/sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
     });
 
-    // Void/Return, Permanent Product Deletion & Sales Reports (Admin, Manager)
+    // Void/Return, Permanent Product Deletion, Audit Logs & Sales Reports (Admin, Manager)
     Route::middleware('role:Admin|Manager')->group(function () {
         Route::post('/sales/{sale}/void', [SaleController::class, 'void'])->name('sales.void');
         Route::get('/reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
         Route::delete('/inventory/{id}/force', [ProductController::class, 'forceDestroy'])->name('products.force-destroy');
         Route::delete('/bundles/{id}/force', [PcBundleController::class, 'forceDestroy'])->name('bundles.force-destroy');
     });
 
     // Administration (Admin only)
     Route::middleware('role:Admin')->group(function () {
-        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
         Route::post('/users/{id}/restore', [UserController::class, 'restore'])->name('users.restore');
         Route::delete('/users/{id}/force', [UserController::class, 'forceDestroy'])->name('users.force-destroy');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);

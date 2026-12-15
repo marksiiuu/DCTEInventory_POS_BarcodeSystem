@@ -3,18 +3,43 @@
 
 @push('styles')
 <style>
+  .receipt-card {
+    font-size: 16px;
+  }
+  .receipt-card h4 {
+    font-size: 24px;
+  }
+  .receipt-card .small,
+  .receipt-card small {
+    font-size: 14px;
+  }
+  .receipt-card .fs-5 {
+    font-size: 20px !important;
+  }
+  .receipt-card .table {
+    font-size: 14px;
+  }
+  .receipt-card .table > thead th {
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .receipt-card .receipt-badge { font-size: 10.5px; }
+  .receipt-card .receipt-note { font-size: 12px; }
+  .receipt-totals { max-width: 320px; }
   @media print {
+    html, body {
+      font-size: 16px !important;
+      background: #fff !important;
+    }
     #sidebar, header.topbar, .no-print { display: none !important; }
     main { padding: 0 !important; }
-    .receipt-card { box-shadow: none !important; border: 1px solid #ddd !important; }
+    .receipt-card {
+      box-shadow: none !important;
+      border: 1px solid #ddd !important;
+      font-size: 16px !important;
+    }
   }
-  .receipt-card { font-size: 1.04rem; }
-  .receipt-card .small,
-  .receipt-card small { font-size: .9rem !important; }
-  .receipt-card .table { font-size: 1rem; }
-  .receipt-card .receipt-badge { font-size: .72rem; }
-  .receipt-card .receipt-note { font-size: .86rem; }
-  .receipt-totals { max-width: 320px; }
 </style>
 @endpush
 
@@ -80,12 +105,16 @@
         <tr>
           <th>Item</th>
           <th class="text-center">Qty</th>
-          <th class="text-end">Price</th>
-          <th class="text-end">Subtotal</th>
+          <th class="text-end">Original</th>
+          <th class="text-end">Final</th>
         </tr>
       </thead>
       <tbody>
         @foreach($sale->items as $item)
+          @php
+            $wStart = $item->warranty_start_date?->format('M d, Y') ?? $sale->created_at->format('M d, Y');
+            $wExpiry = $item->warranty_expires_at ?? $item->warranty_end_date;
+          @endphp
           <tr>
             <td>
               <div class="fw-semibold d-flex flex-wrap align-items-center gap-1">
@@ -96,7 +125,7 @@
                 @if($item->condition === 'pre_owned')
                   <span class="badge bg-warning text-dark receipt-badge">PRE-OWNED</span>
                 @endif
-                @if($item->price_overridden)
+                @if($item->isOverridden())
                   <span class="badge text-bg-info receipt-badge">PRICE ADJUSTED</span>
                 @endif
               </div>
@@ -108,13 +137,26 @@
                   Components: {{ collect($item->bundle_components)->map(fn ($c) => ((int) $item->quantity * (int) ($c['qty_per_bundle'] ?? 1)) . 'x ' . ($c['product_name'] ?? 'Part'))->implode(', ') }}
                 </div>
               @endif
+              @if($item->isOverridden())
+                <div class="text-dark receipt-note">
+                  Override: {{ $currency }}{{ number_format($item->effective_unit_price, 2) }} each
+                  ({{ $currency }}{{ number_format($item->overridden_subtotal, 2) }})
+                  @if(filled($item->override_reason))
+                    · Reason: {{ $item->override_reason }}
+                  @endif
+                </div>
+              @endif
               @if($item->has_warranty)
                 <div class="text-muted receipt-note mt-1 receipt-warranty-line">
                   <i class="bi bi-shield-check me-1"></i>
                   @if(filled($item->warranty_label))
                     <strong>Warranty: {{ $item->warranty_label }}</strong>
-                    @if($item->warranty_expires_at)
-                      · Valid until {{ $item->warranty_expires_at->format('M d, Y') }}
+                    @if($item->warranty_days)
+                      ({{ (int) $item->warranty_days }} {{ \Illuminate\Support\Str::plural('day', (int) $item->warranty_days) }})
+                    @endif
+                    · Start: {{ $wStart }}
+                    @if($wExpiry)
+                      · Valid until {{ $wExpiry->format('M d, Y') }}
                     @endif
                   @else
                     <strong>Warranty</strong>
@@ -126,13 +168,13 @@
               @endif
             </td>
             <td class="text-center">{{ $item->quantity }}</td>
-            <td class="text-end">
-              {{ $currency }}{{ number_format($item->unit_price, 2) }}
-              @if($item->price_overridden)
-                <div class="text-muted receipt-note"><s>{{ $currency }}{{ number_format($item->original_unit_price ?? $item->unit_price, 2) }}</s></div>
+            <td class="text-end text-nowrap">
+              {{ $currency }}{{ number_format($item->original_subtotal, 2) }}
+              @if($item->quantity > 1 && $item->isOverridden())
+                <div class="text-muted receipt-note">({{ $currency }}{{ number_format((float) ($item->original_unit_price ?? $item->unit_price), 2) }} each)</div>
               @endif
             </td>
-            <td class="text-end fw-semibold">{{ $currency }}{{ number_format($item->subtotal, 2) }}</td>
+            <td class="text-end fw-semibold text-nowrap">{{ $currency }}{{ number_format((float) ($item->final_price ?? $item->subtotal), 2) }}</td>
           </tr>
         @endforeach
       </tbody>
@@ -142,10 +184,6 @@
       <div class="d-flex justify-content-between small mb-1">
         <span class="text-muted">Subtotal</span>
         <span>{{ $currency }}{{ number_format($sale->subtotal, 2) }}</span>
-      </div>
-      <div class="d-flex justify-content-between small mb-1">
-        <span class="text-muted">Discount</span>
-        <span>-{{ $currency }}{{ number_format($sale->discount, 2) }}</span>
       </div>
       <div class="d-flex justify-content-between small mb-1">
         <span class="text-muted">Tax</span>

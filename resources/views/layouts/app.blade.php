@@ -334,17 +334,19 @@
       @endif
     @endif
 
-    @if(auth()->user()?->hasRole('Admin'))
+    @if(auth()->user()?->hasAnyRole(['Admin', 'Manager']))
       <div class="sidebar-section">Administration</div>
       <a href="{{ route('audit-logs.index') }}" title="Audit Logs" class="nav-item-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
         <i class="bi bi-journal-text"></i><span>Audit Logs</span>
       </a>
-      <a href="{{ route('users.index') }}" title="User Management" class="nav-item-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
-        <i class="bi bi-people"></i><span>User Management</span>
-      </a>
-      <a href="{{ route('settings.index') }}" title="Settings" class="nav-item-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
-        <i class="bi bi-gear"></i><span>Settings</span>
-      </a>
+      @if(auth()->user()?->hasRole('Admin'))
+        <a href="{{ route('users.index') }}" title="User Management" class="nav-item-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
+          <i class="bi bi-people"></i><span>User Management</span>
+        </a>
+        <a href="{{ route('settings.index') }}" title="Settings" class="nav-item-link {{ request()->routeIs('settings.*') ? 'active' : '' }}">
+          <i class="bi bi-gear"></i><span>Settings</span>
+        </a>
+      @endif
     @endif
 
     @php

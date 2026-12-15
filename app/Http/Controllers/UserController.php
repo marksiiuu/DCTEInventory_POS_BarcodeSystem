@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\{DB, Hash, Schema};
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class UserController extends Controller
 {
@@ -185,10 +187,17 @@ class UserController extends Controller
             ->with('success', "Employee {$label} permanently deleted.");
     }
 
-    private function ensureRolesExist(): void
+    public static function ensureRolesExist(): void
     {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $overridePerm = Permission::firstOrCreate(['name' => 'override price', 'guard_name' => 'web']);
+
         foreach (array_keys(self::ROLES) as $roleName) {
-            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+            $role = Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+            if (in_array($roleName, ['Admin', 'Manager', 'Cashier'], true) && ! $role->hasPermissionTo($overridePerm)) {
+                $role->givePermissionTo($overridePerm);
+            }
         }
 
         // Ensure the initial account has Admin if no admins exist yet

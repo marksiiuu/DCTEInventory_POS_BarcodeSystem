@@ -11,9 +11,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (array_keys(UserController::ROLES) as $roleName) {
-            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
-        }
+        UserController::ensureRolesExist();
 
         $user = User::firstOrCreate(
             ['username' => 'dave'],

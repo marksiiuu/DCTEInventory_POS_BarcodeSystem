@@ -20,8 +20,15 @@ class AdminAndUpcWorkflowTest extends TestCase
         $inventoryStaff = $this->makeUserWithRole('Inventory Staff');
         $noRole = User::factory()->create();
 
+        // Audit logs: Admin and Manager only
+        $this->actingAs($admin)->get('/audit-logs')->assertOk();
+        $this->actingAs($manager)->get('/audit-logs')->assertOk();
+        $this->actingAs($cashier)->get('/audit-logs')->assertForbidden();
+        $this->actingAs($inventoryStaff)->get('/audit-logs')->assertForbidden();
+        $this->actingAs($noRole)->get('/audit-logs')->assertForbidden();
+
         // Admin-only routes
-        foreach (['/audit-logs', '/users', '/settings'] as $path) {
+        foreach (['/users', '/settings'] as $path) {
             $this->actingAs($admin)->get($path)->assertOk();
             $this->actingAs($manager)->get($path)->assertForbidden();
             $this->actingAs($cashier)->get($path)->assertForbidden();

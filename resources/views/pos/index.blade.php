@@ -156,6 +156,7 @@
                   data-price="{{ (float) $b['selling_price'] }}"
                   data-stock="{{ (int) $b['quantity'] }}"
                   data-pre-owned="{{ $b['is_pre_owned'] ? '1' : '0' }}"
+                  data-warranty-days="{{ (int) ($b['warranty_days'] ?? 0) }}"
                   data-components="{{ $b['components_summary'] }}"
                   {{ $b['quantity'] <= 0 ? 'disabled' : '' }}
                 >
@@ -212,6 +213,7 @@
                   data-price="{{ (float) $p->selling_price }}"
                   data-stock="{{ (int) $p->quantity }}"
                   data-pre-owned="{{ $p->is_pre_owned ? '1' : '0' }}"
+                  data-warranty-days="{{ (int) ($p->warranty_days ?? 0) }}"
                   {{ $p->quantity <= 0 ? 'disabled' : '' }}
                 >
                   <i class="bi bi-plus-lg"></i> Add
@@ -246,7 +248,6 @@
           No items in cart yet. Scan a barcode or click <strong>Add</strong>.
         </div>
       </div>
-      <div class="form-text mb-2">You can change an item's price in the cart. This affects only this sale, not the product price.</div>
 
       <hr class="my-2">
 
@@ -266,15 +267,9 @@
         </div>
       </div>
 
-      <div class="row g-2 mb-3">
-        <div class="col-6">
-          <label class="form-label small fw-semibold mb-1">Discount ({{ $currency }})</label>
-          <input id="discountInput" type="number" min="0" step="0.01" value="0" class="form-control form-control-sm">
-        </div>
-        <div class="col-6">
-          <label class="form-label small fw-semibold mb-1">Amount Paid ({{ $currency }})</label>
-          <input id="amountPaidInput" type="number" min="0" step="0.01" value="0" class="form-control form-control-sm">
-        </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold mb-1">Amount Paid ({{ $currency }})</label>
+        <input id="amountPaidInput" type="number" min="0" step="0.01" value="0" class="form-control form-control-sm">
       </div>
 
       <!-- Quick Cash Tender Buttons -->
@@ -294,10 +289,6 @@
         <div class="d-flex justify-content-between mb-1">
           <span class="text-muted">Tax ({{ $taxRate }}%)</span>
           <span id="summaryTax">{{ $currency }}0.00</span>
-        </div>
-        <div class="d-flex justify-content-between mb-1">
-          <span class="text-muted">Discount</span>
-          <span id="summaryDiscount" class="text-danger">-{{ $currency }}0.00</span>
         </div>
         <div class="d-flex justify-content-between border-top pt-2 mt-1 fs-6 fw-bold">
           <span>Total Due</span>
@@ -367,7 +358,6 @@
 
         <div class="border rounded-3 p-3 bg-light small">
           <div class="d-flex justify-content-between mb-1"><span class="text-muted">Subtotal</span><span id="reviewSubtotal" class="fw-semibold"></span></div>
-          <div class="d-flex justify-content-between mb-1"><span class="text-muted">Discount</span><span id="reviewDiscount" class="text-danger"></span></div>
           <div class="d-flex justify-content-between mb-1"><span class="text-muted">Tax ({{ $taxRate }}%)</span><span id="reviewTax"></span></div>
           <div class="d-flex justify-content-between border-top pt-2 mt-1 fs-6 fw-bold"><span>Total Due</span><span id="reviewTotal"></span></div>
           <div class="d-flex justify-content-between mt-1"><span class="text-muted">Amount Paid</span><span id="reviewPaid" class="fw-semibold"></span></div>
@@ -383,6 +373,43 @@
     </div>
   </div>
 </div>
+
+@can('override price')
+<div class="modal fade" id="overridePriceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-sliders me-2"></i>Override Unit Price</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="overridePriceForm">
+        <div class="modal-body">
+          <div id="overrideModalAlert" class="alert alert-danger py-2 small d-none"></div>
+          <div class="border rounded-3 p-2 bg-light mb-3 small">
+            <div class="fw-semibold" id="overrideItemName"></div>
+            <div class="text-muted">
+              Original price: <span id="overrideOriginalPrice" class="fw-semibold text-dark"></span>
+              · Current price: <span id="overrideCurrentPrice" class="fw-semibold text-dark"></span>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="overrideNewPrice" class="form-label fw-semibold">New Unit Price ({{ $currency }}) *</label>
+            <input type="number" step="0.01" min="0.01" class="form-control" id="overrideNewPrice" required placeholder="Enter new unit price">
+          </div>
+          <div class="mb-0">
+            <label for="overrideReason" class="form-label fw-semibold">Reason *</label>
+            <textarea class="form-control" id="overrideReason" rows="2" minlength="5" maxlength="255" required placeholder="Explain why the unit price is being overridden (5-255 characters)"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" id="saveOverrideBtn" class="btn btn-dcte px-4">Apply Override</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+@endcan
 @endsection
 
 @push('scripts')
@@ -393,6 +420,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const currency = @json($currency);
   const taxRate = {{ $taxRate }};
   const productsApiUrl = @json(route('pos.products'));
+  const canOverridePrice = @json(auth()->user()?->can('override price') ?? false);
+  const overridePriceUrl = @json(route('pos.override-price'));
+  const overrideModalEl = document.getElementById('overridePriceModal');
+  const overrideModal = overrideModalEl ? new bootstrap.Modal(overrideModalEl) : null;
+  let activeOverrideIdx = null;
   const cart = [];
   let amountPaidManuallyEdited = false;
 
@@ -405,6 +437,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const fmt = (n) => currency + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const computeWarrantyEnd = (days) => {
+    const n = Number(days);
+    if (!Number.isInteger(n) || n < 1) return '';
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
 
   function syncProductCardsWithCart() {
     const qtyByKey = new Map(cart.map(item => [`${item.kind}:${item.id}`, Number(item.quantity)]));
@@ -456,13 +495,23 @@ document.addEventListener('DOMContentLoaded', () => {
         original_price: Number(p.original_price ?? p.price),
         price: Number(p.price),
         quantity: 1,
+        override_unit_price: null,
+        override_reason: null,
+        warranty_days: Number.isInteger(Number(p.warranty_days)) && Number(p.warranty_days) >= 1
+          ? String(Number(p.warranty_days))
+          : '',
       });
     }
     renderCart();
   }
 
-  function isPriceOverridden(item) {
-    return Math.abs(Number(item.price) - Number(item.original_price)) > 0.004;
+  function itemPricing(item) {
+    const originalUnit = Number(item.original_price ?? item.price);
+    const hasOverride = item.override_unit_price !== null && item.override_unit_price !== undefined && item.override_unit_price !== '';
+    const effectiveUnit = hasOverride ? Number(item.override_unit_price) : originalUnit;
+    const original = Math.round(originalUnit * Number(item.quantity) * 100) / 100;
+    const finalPrice = Math.round(effectiveUnit * Number(item.quantity) * 100) / 100;
+    return { originalUnit, effectiveUnit, hasOverride, original, finalPrice };
   }
 
   function renderCart() {
@@ -493,7 +542,25 @@ document.addEventListener('DOMContentLoaded', () => {
       const componentsLine = item.kind === 'bundle' && item.components
         ? `<div class="text-muted text-truncate pos-meta" title="${esc(item.components)}">${esc(item.components)}</div>`
         : '';
-      const overridden = isPriceOverridden(item);
+      const p = itemPricing(item);
+      const endPreview = computeWarrantyEnd(item.warranty_days);
+      const overrideSummary = p.hasOverride
+        ? `<div class="mt-1 px-2 py-1 rounded-2 bg-warning-subtle border border-warning-subtle small">
+             <div class="d-flex justify-content-between align-items-center gap-2">
+               <span class="fw-semibold text-dark">Override: ${fmt(p.effectiveUnit)} each</span>
+               ${canOverridePrice ? `<button type="button" class="btn btn-link btn-sm p-0 text-danger text-decoration-none clear-override-btn" data-idx="${idx}">Clear</button>` : ''}
+             </div>
+             <div class="text-muted text-break">Reason: ${esc(item.override_reason)}</div>
+           </div>`
+        : '';
+      const overrideActionBtn = canOverridePrice
+        ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 override-price-btn" data-idx="${idx}">
+             <i class="bi bi-sliders me-1"></i>${p.hasOverride ? 'Edit override' : 'Override price'}
+           </button>`
+        : '';
+      const overrideTotalText = p.hasOverride
+        ? `<span class="mx-1 text-muted">→</span><span class="text-muted">Override:</span> <span class="fw-semibold text-dark">${fmt(p.finalPrice)}</span>`
+        : '';
 
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
@@ -503,26 +570,47 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="min-w-0">
               <div class="fw-semibold text-truncate pos-cart-title">${badges}${esc(item.name)}</div>
-              <div class="text-muted pos-meta">
-                List price ${fmt(item.original_price)} · ${item.stock} left
-                <span class="badge bg-info text-dark pos-badge-sm ms-1 ${overridden ? '' : 'd-none'} price-override-flag">Price adjusted</span>
-              </div>
+              <div class="text-muted pos-meta">${fmt(p.originalUnit)} each · ${item.stock} left</div>
               ${componentsLine}
             </div>
           </div>
           <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-btn" data-idx="${idx}" title="Remove item"><i class="bi bi-x-lg"></i></button>
         </div>
-        <div class="d-flex justify-content-between align-items-center mt-2 gap-2 flex-wrap">
-          <div class="input-group input-group-sm" style="width: 112px;">
-            <button type="button" class="btn btn-outline-secondary qty-dec" data-idx="${idx}" aria-label="Decrease quantity">-</button>
-            <input type="text" class="form-control text-center" value="${item.quantity}" readonly aria-label="Quantity">
-            <button type="button" class="btn btn-outline-secondary qty-inc" data-idx="${idx}" aria-label="Increase quantity">+</button>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 gap-2">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="input-group input-group-sm" style="width: 112px;">
+              <button type="button" class="btn btn-outline-secondary qty-dec" data-idx="${idx}" aria-label="Decrease quantity">-</button>
+              <input type="text" class="form-control text-center" value="${item.quantity}" readonly aria-label="Quantity">
+              <button type="button" class="btn btn-outline-secondary qty-inc" data-idx="${idx}" aria-label="Increase quantity">+</button>
+            </div>
+            ${overrideActionBtn}
           </div>
-          <div class="input-group input-group-sm cart-price-group">
-            <span class="input-group-text px-2">${esc(currency)}</span>
-            <input type="number" class="form-control text-end cart-price-input" data-idx="${idx}" value="${Number(item.price).toFixed(2)}" min="0" step="0.01" inputmode="decimal" title="Change the price for this sale only. The product price does not change." aria-label="Unit price for ${esc(item.name)}">
+          <div class="text-end small">
+            <span class="text-muted">Original:</span>
+            <span class="fw-semibold item-original-el">${fmt(p.original)}</span>
+            ${overrideTotalText}
+            <span class="mx-1 text-muted">→</span>
+            <span class="text-muted">Final:</span>
+            <span class="fw-bold text-primary item-final-el">${fmt(p.finalPrice)}</span>
           </div>
-          <span class="fw-bold text-nowrap cart-line-total">${fmt(item.price * item.quantity)}</span>
+        </div>
+        ${overrideSummary}
+
+        <div class="mt-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small text-muted mb-0">Warranty (days)</label>
+            <span class="small text-muted item-warranty-end">${endPreview ? 'Exp: ' + esc(endPreview) : ''}</span>
+          </div>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            class="form-control form-control-sm item-warranty-input"
+            data-idx="${idx}"
+            value="${esc(item.warranty_days)}"
+            placeholder="Default"
+          >
         </div>
       `;
       container.appendChild(row);
@@ -547,39 +635,41 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       renderCart();
     });
-    container.querySelectorAll('.cart-price-input').forEach(inp => {
-      inp.addEventListener('input', () => {
-        const idx = Number(inp.dataset.idx);
-        const item = cart[idx];
-        if (!item) return;
-        const raw = inp.value.trim();
-        const value = Number(raw);
-        if (raw === '' || !Number.isFinite(value) || value < 0) {
-          showError('Enter a valid unit price of 0 or more.');
-          return;
-        }
-        clearError();
-        item.price = Math.round(value * 100) / 100;
-        const row = inp.closest('.cart-item-row');
-        const lineTotal = row?.querySelector('.cart-line-total');
-        if (lineTotal) lineTotal.textContent = fmt(item.price * item.quantity);
-        const flag = row?.querySelector('.price-override-flag');
-        if (flag) flag.classList.toggle('d-none', !isPriceOverridden(item));
-        updateTotals();
+
+    container.querySelectorAll('.item-warranty-input').forEach(input => {
+      input.addEventListener('input', () => {
+        const idx = Number(input.dataset.idx);
+        cart[idx].warranty_days = input.value.trim();
+        const endPreview = computeWarrantyEnd(cart[idx].warranty_days);
+        const row = input.closest('.cart-item-row');
+        row.querySelector('.item-warranty-end').textContent = endPreview ? 'Exp: ' + endPreview : '';
+        const wNum = Number(cart[idx].warranty_days);
+        input.classList.toggle('is-invalid', cart[idx].warranty_days !== '' && (!Number.isInteger(wNum) || wNum < 1));
       });
-      inp.addEventListener('change', () => {
-        const idx = Number(inp.dataset.idx);
+    });
+
+    container.querySelectorAll('.override-price-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!overrideModal) return;
+        const idx = Number(btn.dataset.idx);
         const item = cart[idx];
-        if (!item) return;
-        const raw = inp.value.trim();
-        const value = Number(raw);
-        if (raw === '' || !Number.isFinite(value) || value < 0) {
-          showError('Enter a valid unit price of 0 or more.');
-          inp.value = Number(item.price).toFixed(2);
-          return;
-        }
-        clearError();
-        item.price = Math.round(value * 100) / 100;
+        const p = itemPricing(item);
+        activeOverrideIdx = idx;
+        document.getElementById('overrideItemName').textContent = item.name;
+        document.getElementById('overrideOriginalPrice').textContent = fmt(p.originalUnit);
+        document.getElementById('overrideCurrentPrice').textContent = fmt(p.effectiveUnit);
+        document.getElementById('overrideNewPrice').value = p.hasOverride ? Number(p.effectiveUnit).toFixed(2) : '';
+        document.getElementById('overrideReason').value = item.override_reason || '';
+        document.getElementById('overrideModalAlert').classList.add('d-none');
+        overrideModal.show();
+      });
+    });
+
+    container.querySelectorAll('.clear-override-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.idx);
+        cart[idx].override_unit_price = null;
+        cart[idx].override_reason = null;
         renderCart();
       });
     });
@@ -589,25 +679,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function computeTotals() {
-    const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
-    const discount = Math.min(Number(document.getElementById('discountInput').value || 0), subtotal);
-    const taxable = Math.max(0, subtotal - discount);
-    const tax = taxable * (taxRate / 100);
-    const total = taxable + tax;
+    const subtotal = Math.round(cart.reduce((s, i) => s + itemPricing(i).finalPrice, 0) * 100) / 100;
+    const tax = Math.round(subtotal * (taxRate / 100) * 100) / 100;
+    const total = Math.round((subtotal + tax) * 100) / 100;
     const paidInput = document.getElementById('amountPaidInput');
     if (!amountPaidManuallyEdited) {
       paidInput.value = total > 0 ? total.toFixed(2) : '0';
     }
     const paid = Number(paidInput.value || 0);
     const change = Math.max(0, paid - total);
-    return { subtotal, discount, tax, total, paid, change };
+    return { subtotal, tax, total, paid, change };
   }
 
   function updateTotals() {
-    const { subtotal, discount, tax, total, change } = computeTotals();
+    const { subtotal, tax, total, change } = computeTotals();
     document.getElementById('summarySubtotal').textContent = fmt(subtotal);
     document.getElementById('summaryTax').textContent = fmt(tax);
-    document.getElementById('summaryDiscount').textContent = '-' + fmt(discount);
     document.getElementById('summaryTotal').textContent = fmt(total);
     document.getElementById('summaryChange').textContent = fmt(change);
   }
@@ -665,6 +752,7 @@ document.addEventListener('DOMContentLoaded', () => {
               data-price="${Number(p.selling_price)}"
               data-stock="${Number(p.quantity)}"
               data-pre-owned="${p.is_pre_owned ? '1' : '0'}"
+              data-warranty-days="${Number(p.warranty_days || 0)}"
               data-components="${esc(p.components_summary || '')}"
               ${p.quantity <= 0 ? 'disabled' : ''}
             >
@@ -724,6 +812,7 @@ document.addEventListener('DOMContentLoaded', () => {
       price: Number(btn.dataset.price),
       stock: Number(btn.dataset.stock),
       is_pre_owned: btn.dataset.preOwned === '1',
+      warranty_days: Number(btn.dataset.warrantyDays || 0),
       components: btn.dataset.components || '',
     });
   });
@@ -778,10 +867,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('.quick-cash').forEach(btn => {
     btn.addEventListener('click', () => {
-      const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
-      const discount = Math.min(Number(document.getElementById('discountInput').value || 0), subtotal);
-      const taxable = Math.max(0, subtotal - discount);
-      const total = taxable + taxable * (taxRate / 100);
+      const subtotal = cart.reduce((s, i) => s + itemPricing(i).finalPrice, 0);
+      const total = subtotal + subtotal * (taxRate / 100);
       amountPaidManuallyEdited = true;
       document.getElementById('amountPaidInput').value = btn.dataset.mode === 'exact'
         ? total.toFixed(2)
@@ -807,6 +894,7 @@ document.addEventListener('DOMContentLoaded', () => {
       price: data.product.selling_price,
       stock: data.product.quantity,
       is_pre_owned: Boolean(data.product.is_pre_owned),
+      warranty_days: Number(data.product.warranty_days || 0),
     });
     flashProductCard(data.product.id);
     return true;
@@ -850,7 +938,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  document.getElementById('discountInput').addEventListener('input', updateTotals);
   document.getElementById('amountPaidInput').addEventListener('input', () => {
     amountPaidManuallyEdited = true;
     updateTotals();
@@ -869,8 +956,14 @@ document.addEventListener('DOMContentLoaded', () => {
     clearError();
     if (cart.length === 0) return;
 
-    const badItem = cart.find(i => !Number.isFinite(Number(i.price)) || Number(i.price) < 0);
-    if (badItem) return showError(`Enter a valid unit price of 0 or more for ${badItem.name}.`);
+    for (const item of cart) {
+      if (item.warranty_days !== '') {
+        const wDays = Number(item.warranty_days);
+        if (!Number.isInteger(wDays) || wDays < 1) {
+          return showError(`Warranty days must be a whole number (at least 1) for ${item.name}.`);
+        }
+      }
+    }
 
     const totals = computeTotals();
     if (totals.paid < totals.total) {
@@ -888,6 +981,8 @@ document.addEventListener('DOMContentLoaded', () => {
     reviewList.innerHTML = '';
 
     cart.forEach(item => {
+      const p = itemPricing(item);
+      const wEnd = computeWarrantyEnd(item.warranty_days);
       const thumb = item.image
         ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-100 h-100 object-fit-contain p-1">`
         : `<i class="bi ${esc(item.icon || (item.kind === 'bundle' ? 'bi-pc-display' : 'bi-box-seam'))} text-secondary"></i>`;
@@ -899,8 +994,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const compLine = item.kind === 'bundle' && item.components
         ? `<div class="text-muted pos-meta">Includes: ${esc(item.components)}</div>`
         : '';
-      const overrideNote = isPriceOverridden(item)
-        ? ` <span class="text-decoration-line-through">${fmt(item.original_price)}</span> <span class="badge bg-info text-dark pos-badge-sm">OVERRIDDEN</span>`
+      const overrideLine = p.hasOverride
+        ? `<div class="text-dark pos-meta">Override: ${fmt(p.effectiveUnit)} each (${esc(item.override_reason)})</div>`
+        : '';
+      const warrantyLine = item.warranty_days !== ''
+        ? `<div class="text-muted pos-meta">Warranty: ${Number(item.warranty_days)} day(s) · Expires ${esc(wEnd)}</div>`
         : '';
 
       const row = document.createElement('div');
@@ -912,17 +1010,18 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="min-w-0">
             <div class="fw-semibold text-truncate pos-cart-title">${badges}${esc(item.name)}</div>
-            <div class="text-muted pos-meta">${esc(item.code)} · ${item.quantity} × ${fmt(item.price)}${overrideNote}</div>
+            <div class="text-muted pos-meta">${esc(item.code)} · ${item.quantity} × ${fmt(p.originalUnit)} (${fmt(p.original)})</div>
+            ${overrideLine}
+            ${warrantyLine}
             ${compLine}
           </div>
         </div>
-        <div class="fw-bold text-nowrap">${fmt(item.price * item.quantity)}</div>
+        <div class="fw-bold text-nowrap">${fmt(p.finalPrice)}</div>
       `;
       reviewList.appendChild(row);
     });
 
     document.getElementById('reviewSubtotal').textContent = fmt(totals.subtotal);
-    document.getElementById('reviewDiscount').textContent = '-' + fmt(totals.discount);
     document.getElementById('reviewTax').textContent = fmt(totals.tax);
     document.getElementById('reviewTotal').textContent = fmt(totals.total);
     document.getElementById('reviewPaid').textContent = fmt(totals.paid);
@@ -949,12 +1048,20 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({
           customer_name: document.getElementById('customerName').value,
           payment_method: document.getElementById('paymentMethod').value,
-          discount: Number(document.getElementById('discountInput').value || 0),
           amount_paid: Number(document.getElementById('amountPaidInput').value || 0),
           notes: document.getElementById('checkoutNotes').value.trim() || null,
-          items: cart.map(i => i.kind === 'bundle'
-            ? { type: 'bundle', bundle_id: i.id, quantity: i.quantity, unit_price: Math.round(Number(i.price) * 100) / 100 }
-            : { type: 'product', product_id: i.id, quantity: i.quantity, unit_price: Math.round(Number(i.price) * 100) / 100 }),
+          items: cart.map(i => ({
+            type: i.kind === 'bundle' ? 'bundle' : 'product',
+            ...(i.kind === 'bundle' ? { bundle_id: i.id } : { product_id: i.id }),
+            quantity: i.quantity,
+            override_unit_price: i.override_unit_price !== null && i.override_unit_price !== undefined && i.override_unit_price !== ''
+              ? Number(i.override_unit_price)
+              : null,
+            override_reason: i.override_unit_price !== null && i.override_unit_price !== undefined && i.override_unit_price !== ''
+              ? (i.override_reason || null)
+              : null,
+            ...(i.warranty_days !== '' ? { warranty_days: Number(i.warranty_days) } : {}),
+          })),
         }),
       });
       const data = await res.json();
@@ -974,6 +1081,62 @@ document.addEventListener('DOMContentLoaded', () => {
       confirmBtn.innerHTML = originalHtml;
     }
   });
+
+  const overrideForm = document.getElementById('overridePriceForm');
+  if (overrideForm) {
+    overrideForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (activeOverrideIdx === null || !cart[activeOverrideIdx]) return;
+
+      const item = cart[activeOverrideIdx];
+      const p = itemPricing(item);
+      const alertEl = document.getElementById('overrideModalAlert');
+      const saveBtn = document.getElementById('saveOverrideBtn');
+      const newUnitPrice = Number(document.getElementById('overrideNewPrice').value);
+      const reason = document.getElementById('overrideReason').value.trim();
+
+      alertEl.classList.add('d-none');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Validating...';
+
+      try {
+        const res = await fetch(overridePriceUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+          },
+          body: JSON.stringify({
+            type: item.kind === 'bundle' ? 'bundle' : 'product',
+            ...(item.kind === 'bundle' ? { bundle_id: item.id } : { product_id: item.id }),
+            new_unit_price: newUnitPrice,
+            current_unit_price: p.effectiveUnit,
+            reason,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const firstErr = data.errors ? Object.values(data.errors).flat()[0] : (data.message || 'Invalid price override.');
+          alertEl.textContent = firstErr;
+          alertEl.classList.remove('d-none');
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Apply Override';
+          return;
+        }
+        item.override_unit_price = Number(data.override_unit_price);
+        item.override_reason = data.reason;
+        overrideModal.hide();
+        renderCart();
+      } catch (err) {
+        alertEl.textContent = 'Network error while validating price override.';
+        alertEl.classList.remove('d-none');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Apply Override';
+      }
+    });
+  }
 });
 </script>
 @endpush
