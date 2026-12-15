@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\{Brand, Category, Product, ProductBarcode, StockMovement, User};
 use App\Services\StockService;
+use App\Support\Warranty;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\{DB, Storage};
 use Illuminate\Support\Str;
@@ -48,6 +49,8 @@ class InventorySeeder extends Seeder
                 $brandId = $brandIds[$brandName]
                     ??= Brand::firstOrCreate(['name' => $brandName])->id;
 
+                $warranty = Warranty::defaultForCategory($categoryName, $condition);
+
                 $product = Product::create([
                     'product_code'        => sprintf('DCTE-%04d', $index + 1),
                     'name'                => trim((string) $row['name']),
@@ -61,7 +64,7 @@ class InventorySeeder extends Seeder
                     'quantity'            => 0,
                     'low_stock_threshold' => 5,
                     'description'         => $this->buildDescription($row, $specs),
-                ]);
+                ] + $warranty);
 
                 $qty = max(0, (int) ($row['stock'] ?? 0));
                 if ($qty > 0) {

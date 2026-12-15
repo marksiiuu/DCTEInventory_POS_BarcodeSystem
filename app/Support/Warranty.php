@@ -148,4 +148,58 @@ class Warranty
             'warranty_terms' => ['nullable', 'string', 'max:255'],
         ];
     }
+
+    public static function defaultForCategory(string $categoryName, string $condition = 'brand_new'): array
+    {
+        $cat = strtolower(trim($categoryName));
+
+        if ($condition === 'pre_owned') {
+            $sevenDayCats = ['storage', 'power supply', 'pc case', 'case', 'cooling & fans', 'peripherals', 'peripherals & bundles', 'other'];
+            if (in_array($cat, $sevenDayCats, true)) {
+                return self::normalize(7, 'days') + [
+                    'warranty_terms' => 'Pre-owned 7-day Test Warranty: Replacement if defective within 7 days. Excludes: Physical damage, user-caused damage.',
+                ];
+            }
+
+            return self::normalize(30, 'days') + [
+                'warranty_terms' => 'Pre-owned Store Warranty: Store replacement or refund if tested part fails. Excludes: Physical damage, liquid damage, removed warranty seal.',
+            ];
+        }
+
+        return match ($cat) {
+            'processor' => self::normalize(3, 'years') + [
+                'warranty_terms' => 'Processor Warranty: Replacement for manufacturing defects. Excludes: Bent or burnt pins, physical damage, overclocking damage.',
+            ],
+            'graphics card' => self::normalize(3, 'years') + [
+                'warranty_terms' => 'Graphics Card Warranty: Repair or replacement for manufacturing defects. Excludes: Physical damage, burnt components, removed warranty seal, mining use.',
+            ],
+            'motherboard' => self::normalize(3, 'years') + [
+                'warranty_terms' => 'Motherboard Warranty: Repair or replacement for manufacturing defects. Excludes: Bent socket pins, liquid damage, burnt traces, physical damage.',
+            ],
+            'memory', 'memory (ram)' => self::normalize(5, 'years') + [
+                'warranty_terms' => 'Memory Warranty: Replacement for defects under normal use. Excludes: Physical damage, burnt contacts, overvoltage.',
+            ],
+            'storage' => self::normalize(3, 'years') + [
+                'warranty_terms' => 'SSD Warranty: Replacement for defects within rated endurance. Excludes: Physical damage, exceeded TBW, data loss.',
+            ],
+            'power supply' => self::normalize(3, 'years') + [
+                'warranty_terms' => 'Power Supply Warranty: Repair or replacement for manufacturing defects. Excludes: Burnt due to power surge, physical or liquid damage, tampering.',
+            ],
+            'pc case', 'case' => self::normalize(30, 'days') + [
+                'warranty_terms' => 'Case Warranty: Replacement for defective fans, LEDs or panels on delivery. Excludes: Scratches, dents, broken glass or panels after release.',
+            ],
+            'monitor' => self::normalize(1, 'years') + [
+                'warranty_terms' => 'Monitor Warranty: Repair or replacement for manufacturing defects. Excludes: Physical screen damage, dead pixels within brand policy.',
+            ],
+            'cooling & fans' => self::normalize(1, 'years') + [
+                'warranty_terms' => 'Cooling Warranty: Replacement for fan or pump manufacturing defects. Excludes: Physical damage or liquid leaks caused by misuse.',
+            ],
+            'gaming chair', 'standing desk', 'networking' => self::normalize(1, 'years') + [
+                'warranty_terms' => '1-Year Store & Manufacturer Warranty for hardware or structural defects under normal use.',
+            ],
+            default => self::normalize(6, 'months') + [
+                'warranty_terms' => '6-Month Store Warranty for manufacturing defects under normal use.',
+            ],
+        };
+    }
 }

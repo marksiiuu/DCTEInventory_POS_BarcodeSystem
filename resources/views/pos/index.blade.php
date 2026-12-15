@@ -558,9 +558,9 @@ document.addEventListener('DOMContentLoaded', () => {
              <i class="bi bi-sliders me-1"></i>${p.hasOverride ? 'Edit override' : 'Override price'}
            </button>`
         : '';
-      const overrideTotalText = p.hasOverride
-        ? `<span class="mx-1 text-muted">→</span><span class="text-muted">Override:</span> <span class="fw-semibold text-dark">${fmt(p.finalPrice)}</span>`
-        : '';
+      const originalDisplay = p.hasOverride
+        ? `<s class="text-muted item-original-el">${fmt(p.original)}</s>`
+        : `<span class="fw-semibold item-original-el">${fmt(p.original)}</span>`;
 
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
@@ -586,13 +586,10 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             ${overrideActionBtn}
           </div>
-          <div class="text-end small">
-            <span class="text-muted">Original:</span>
-            <span class="fw-semibold item-original-el">${fmt(p.original)}</span>
-            ${overrideTotalText}
-            <span class="mx-1 text-muted">→</span>
-            <span class="text-muted">Final:</span>
-            <span class="fw-bold text-primary item-final-el">${fmt(p.finalPrice)}</span>
+          <div class="ms-auto d-flex align-items-center justify-content-end gap-1 flex-wrap small text-end">
+            <span class="text-nowrap"><span class="text-muted">Original:</span> ${originalDisplay}</span>
+            <span class="text-muted">→</span>
+            <span class="text-nowrap"><span class="text-muted">Final:</span> <span class="fw-bold text-primary item-final-el">${fmt(p.finalPrice)}</span></span>
           </div>
         </div>
         ${overrideSummary}
