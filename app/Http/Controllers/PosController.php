@@ -10,6 +10,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
 use App\Services\StockService;
+use App\Support\Warranty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -102,6 +103,11 @@ class PosController extends Controller
             'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
             'items.*.bundle_id' => ['nullable', 'integer', 'exists:pc_bundles,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
+            'items.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
+        ], [
+            'items.*.unit_price.numeric' => 'Each item price must be a valid number.',
+            'items.*.unit_price.min' => 'An item price cannot be negative.',
+            'items.*.unit_price.max' => 'An item price is too large.',
         ]);
 
         $taxRate = (float) Setting::getValue('tax_rate', '0');
@@ -114,6 +120,9 @@ class PosController extends Controller
             foreach ($data['items'] as $index => $row) {
                 $qty = (int) $row['quantity'];
                 $type = $row['type'] ?? 'product';
+                $override = array_key_exists('unit_price', $row) && $row['unit_price'] !== null && $row['unit_price'] !== ''
+                    ? round((float) $row['unit_price'], 2)
+                    : null;
 
                 if ($type === 'bundle') {
                     $bundleId = $row['bundle_id'] ?? null;
@@ -132,14 +141,18 @@ class PosController extends Controller
                         $neededProductIds[] = (int) $component->product_id;
                     }
 
-                    $lineSubtotal = round((float) $bundle->selling_price * $qty, 2);
+                    $masterPrice = round((float) $bundle->selling_price, 2);
+                    $unitPrice = $override ?? $masterPrice;
+                    $lineSubtotal = round($unitPrice * $qty, 2);
                     $subtotal += $lineSubtotal;
 
                     $preparedLines[] = [
                         'type' => 'bundle',
                         'bundle' => $bundle,
                         'quantity' => $qty,
-                        'unit_price' => (float) $bundle->selling_price,
+                        'master_price' => $masterPrice,
+                        'unit_price' => $unitPrice,
+                        'price_overridden' => abs($unitPrice - $masterPrice) > 0.001,
                         'subtotal' => $lineSubtotal,
                     ];
                 } else {
@@ -154,6 +167,7 @@ class PosController extends Controller
                         'type' => 'product',
                         'product_id' => (int) $productId,
                         'quantity' => $qty,
+                        'override' => $override,
                     ];
                 }
             }
@@ -168,9 +182,13 @@ class PosController extends Controller
                     if (! $product) {
                         throw ValidationException::withMessages(["items.{$idx}.product_id" => 'Selected product is no longer available.']);
                     }
+                    $masterPrice = round((float) $product->selling_price, 2);
+                    $unitPrice = $line['override'] ?? $masterPrice;
                     $line['product'] = $product;
-                    $line['unit_price'] = (float) $product->selling_price;
-                    $line['subtotal'] = round($line['unit_price'] * $line['quantity'], 2);
+                    $line['master_price'] = $masterPrice;
+                    $line['unit_price'] = $unitPrice;
+                    $line['price_overridden'] = abs($unitPrice - $masterPrice) > 0.001;
+                    $line['subtotal'] = round($unitPrice * $line['quantity'], 2);
                     $subtotal += $line['subtotal'];
                 }
             }
@@ -234,6 +252,10 @@ class PosController extends Controller
                         ];
                     }
 
+                    $warrantyDays = (int) ($bundle->warranty_days ?? 0);
+                    $warrantyValue = $bundle->warranty_value !== null ? (int) $bundle->warranty_value : null;
+                    $warrantyUnit = $bundle->warranty_unit;
+
                     SaleItem::create([
                         'sale_id' => $sale->id,
                         'product_id' => null,
@@ -243,8 +265,14 @@ class PosController extends Controller
                         'condition' => $bundle->condition,
                         'quantity' => $line['quantity'],
                         'unit_price' => $line['unit_price'],
+                        'original_unit_price' => $line['master_price'],
+                        'price_overridden' => $line['price_overridden'],
                         'subtotal' => $line['subtotal'],
                         'bundle_components' => $snapshot,
+                        'warranty_days' => $warrantyDays > 0 ? $warrantyDays : null,
+                        'warranty_label' => $warrantyDays > 0 ? Warranty::label($warrantyValue, $warrantyUnit, $warrantyDays) : null,
+                        'warranty_terms' => filled($bundle->warranty_terms) ? $bundle->warranty_terms : null,
+                        'warranty_expires_at' => Warranty::expiresAt($warrantyValue, $warrantyUnit, $warrantyDays),
                     ]);
                 } else {
                     /** @var Product $product */
@@ -256,6 +284,10 @@ class PosController extends Controller
                         auth()->id()
                     );
 
+                    $warrantyDays = (int) ($product->warranty_days ?? 0);
+                    $warrantyValue = $product->warranty_value !== null ? (int) $product->warranty_value : null;
+                    $warrantyUnit = $product->warranty_unit;
+
                     SaleItem::create([
                         'sale_id' => $sale->id,
                         'product_id' => $product->id,
@@ -265,15 +297,26 @@ class PosController extends Controller
                         'condition' => $product->condition ?? 'brand_new',
                         'quantity' => $line['quantity'],
                         'unit_price' => $line['unit_price'],
+                        'original_unit_price' => $line['master_price'],
+                        'price_overridden' => $line['price_overridden'],
                         'subtotal' => $line['subtotal'],
+                        'warranty_days' => $warrantyDays > 0 ? $warrantyDays : null,
+                        'warranty_label' => $warrantyDays > 0 ? Warranty::label($warrantyValue, $warrantyUnit, $warrantyDays) : null,
+                        'warranty_terms' => filled($product->warranty_terms) ? $product->warranty_terms : null,
+                        'warranty_expires_at' => Warranty::expiresAt($warrantyValue, $warrantyUnit, $warrantyDays),
                     ]);
                 }
             }
 
+            $overriddenCount = collect($preparedLines)
+                ->filter(fn (array $line) => $line['price_overridden'] ?? false)
+                ->count();
+            $overrideNote = $overriddenCount > 0 ? " with {$overriddenCount} price override(s)" : '';
+
             AuditLog::record(
                 'POS',
                 'sale',
-                "Completed sale {$invoice} for {$sale->customer_name} totaling " . number_format($total, 2)
+                "Completed sale {$invoice} for {$sale->customer_name} totaling " . number_format($total, 2) . $overrideNote
             );
 
             return $sale;

@@ -59,6 +59,17 @@
       </div>
       <div class="col-md-4 mt-3"><small class="text-muted">Quantity</small><div>{{ $product->quantity }}</div></div>
       <div class="col-md-4 mt-3"><small class="text-muted">Selling Price</small><div>{{ $currency }}{{ number_format($product->selling_price,2) }}</div></div>
+      <div class="col-md-4 mt-3">
+        <small class="text-muted">Warranty</small>
+        @if((int) ($product->warranty_days ?? 0) > 0 || filled($product->warranty_unit))
+          <div>{{ $product->warranty_label }}</div>
+        @elseif(! filled($product->warranty_terms))
+          <div>No warranty</div>
+        @endif
+        @if(filled($product->warranty_terms))
+          <div class="small text-muted">{{ $product->warranty_terms }}</div>
+        @endif
+      </div>
       @if($product->is_pre_owned || filled($product->condition_notes))
         <div class="col-12 mt-3"><small class="text-muted">Condition Notes</small><div>{{ $product->condition_notes ?: '—' }}</div></div>
       @endif

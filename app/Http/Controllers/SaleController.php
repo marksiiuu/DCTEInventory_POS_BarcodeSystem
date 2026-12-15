@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Sale;
 use App\Models\Setting;
 use App\Services\StockService;
+use App\Support\LikeSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -15,9 +16,10 @@ class SaleController extends Controller
     {
         $sales = Sale::with('user')
             ->withCount('items')
-            ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w
-                ->where('invoice_number', 'like', "%{$r->q}%")
-                ->orWhere('customer_name', 'like', "%{$r->q}%")))
+            ->when($r->filled('q'), fn ($q) => $q->where(function ($w) use ($r) {
+                LikeSearch::where($w, 'invoice_number', (string) $r->q);
+                LikeSearch::where($w, 'customer_name', (string) $r->q, 'or');
+            }))
             ->when($r->filled('payment_method'), fn ($q) => $q->where('payment_method', $r->payment_method))
             ->when($r->filled('status'), fn ($q) => $q->where('status', $r->status))
             ->when($r->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $r->from))

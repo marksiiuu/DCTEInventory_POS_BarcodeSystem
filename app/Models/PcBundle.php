@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\LikeSearch;
+use App\Support\Warranty;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,6 +25,10 @@ class PcBundle extends Model
         'selling_price',
         'image_path',
         'description',
+        'warranty_value',
+        'warranty_unit',
+        'warranty_days',
+        'warranty_terms',
         'is_active',
     ];
 
@@ -30,9 +36,12 @@ class PcBundle extends Model
     {
         return [
             'selling_price' => 'decimal:2',
+            'warranty_value' => 'integer',
+            'warranty_days' => 'integer',
             'is_active' => 'boolean',
         ];
     }
+
 
     public function items(): HasMany
     {
@@ -46,12 +55,12 @@ class PcBundle extends Model
 
     public function scopeSearch(Builder $q, ?string $term): Builder
     {
-        return $term ? $q->where(fn ($w) => $w
-            ->where('name', 'like', "%$term%")
-            ->orWhere('bundle_code', 'like', "%$term%")
-            ->orWhere('description', 'like', "%$term%")
-            ->orWhereHas('items.product', fn ($p) => $p->where('name', 'like', "%$term%"))
-        ) : $q;
+        return $term ? $q->where(function (Builder $w) use ($term) {
+            LikeSearch::where($w, 'name', $term);
+            LikeSearch::where($w, 'bundle_code', $term, 'or');
+            LikeSearch::where($w, 'description', $term, 'or');
+            $w->orWhereHas('items.product', fn (Builder $p) => LikeSearch::where($p, 'name', $term));
+        }) : $q;
     }
 
     public function getAvailableQuantityAttribute(): int
@@ -92,6 +101,20 @@ class PcBundle extends Model
     public function getIsPreOwnedAttribute(): bool
     {
         return $this->condition === 'pre_owned';
+    }
+
+    public function getWarrantyLabelAttribute(): string
+    {
+        if ((int) $this->warranty_value > 0 && filled($this->warranty_unit)) {
+            return Warranty::label((int) $this->warranty_value, (string) $this->warranty_unit);
+        }
+
+        return Warranty::label(null, null, $this->warranty_days !== null ? (int) $this->warranty_days : null);
+    }
+
+    public function getHasWarrantyAttribute(): bool
+    {
+        return (int) ($this->warranty_days ?? 0) > 0 || filled($this->warranty_terms);
     }
 
     public function getConditionLabelAttribute(): string

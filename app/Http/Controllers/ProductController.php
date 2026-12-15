@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\{AuditLog, Brand, Category, Product, ProductBarcode, Setting};
 use App\Services\{BarcodeService, StockService};
+use App\Support\Warranty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +78,7 @@ class ProductController extends Controller
             'brands'           => Brand::orderBy('name')->get(),
             'defaultThreshold' => (int) Setting::getValue('low_stock_threshold', 5),
             'defaultCondition' => $defaultCondition,
+            'warrantyDefaults' => Warranty::defaults(),
         ]);
     }
 
@@ -100,7 +102,8 @@ class ProductController extends Controller
                 Rule::unique('product_barcodes', 'barcode'),
                 Rule::unique('products', 'barcode'),
             ],
-            'selling_price'       => 'required|numeric|min:0',
+            'selling_price'       => 'required|numeric|min:0|max:99999999.99',
+            ...Warranty::rules(),
             'quantity'            => 'required|integer|min:0',
             'low_stock_threshold' => 'nullable|integer|min:0',
             'image'               => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
@@ -108,8 +111,18 @@ class ProductController extends Controller
         ], [
             'barcodes.*.distinct' => 'Each barcode on a product must be different.',
             'barcodes.*.unique'  => 'This barcode (:input) is already assigned to another product.',
+            'selling_price.required' => 'Enter the selling price.',
+            'selling_price.numeric'  => 'The selling price must be a valid number.',
+            'selling_price.min'      => 'The selling price cannot be negative.',
+            'selling_price.max'      => 'The selling price is too large.',
+            'warranty_unit.in'      => 'Select Days, Months, or Years for the warranty.',
+            'warranty_value.required_with' => 'Enter the warranty duration.',
+            'warranty_value.integer' => 'The warranty duration must be a whole number.',
+            'warranty_value.min'    => 'The warranty duration must be at least 1.',
+            'warranty_terms.max'    => 'The warranty terms cannot be more than 255 characters.',
         ]);
 
+        $warranty = Warranty::normalize($data['warranty_value'] ?? null, $data['warranty_unit'] ?? null);
         $barcodes = BarcodeService::normalizeList($data['barcodes'] ?? []);
         $imagePath = $r->hasFile('image') ? $r->file('image')->store('products', 'public') : null;
         $condition = $data['condition'] ?? 'brand_new';
@@ -117,8 +130,8 @@ class ProductController extends Controller
             ? (int) $data['low_stock_threshold']
             : (int) Setting::getValue('low_stock_threshold', 5);
 
-        $product = DB::transaction(function () use ($data, $barcodes, $imagePath, $threshold, $condition, $stock) {
-            $product = Product::create(Arr::except($data, ['quantity', 'barcodes', 'image']) + [
+        $product = DB::transaction(function () use ($data, $barcodes, $imagePath, $threshold, $condition, $stock, $warranty) {
+            $product = Product::create(Arr::except($data, ['quantity', 'barcodes', 'image', 'warranty_value', 'warranty_unit']) + $warranty + [
                 'product_code'        => $this->nextProductCode(),
                 'condition'           => $condition,
                 'condition_notes'     => filled($data['condition_notes'] ?? null) ? trim((string) $data['condition_notes']) : null,
@@ -243,6 +256,7 @@ class ProductController extends Controller
             'product'    => $product,
             'categories' => Category::orderBy('name')->get(),
             'brands'     => Brand::orderBy('name')->get(),
+            'warrantyDefaults' => Warranty::defaults(),
         ]);
     }
 
@@ -267,7 +281,8 @@ class ProductController extends Controller
                 Rule::unique('product_barcodes', 'barcode')->ignore($product->id, 'product_id'),
                 Rule::unique('products', 'barcode')->ignore($product->id),
             ],
-            'selling_price'  => 'required|numeric|min:0',
+            'selling_price'  => 'required|numeric|min:0|max:99999999.99',
+            ...Warranty::rules(),
             'low_stock_threshold' => 'required|integer|min:0',
             'image'          => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:2048',
             'remove_image'   => 'nullable|boolean',
@@ -275,18 +290,29 @@ class ProductController extends Controller
         ], [
             'barcodes.*.distinct' => 'Each barcode on a product must be different.',
             'barcodes.*.unique'  => 'This barcode (:input) is already assigned to another product.',
+            'selling_price.required' => 'Enter the selling price.',
+            'selling_price.numeric'  => 'The selling price must be a valid number.',
+            'selling_price.min'      => 'The selling price cannot be negative.',
+            'selling_price.max'      => 'The selling price is too large.',
+            'warranty_unit.in'      => 'Select Days, Months, or Years for the warranty.',
+            'warranty_value.required_with' => 'Enter the warranty duration.',
+            'warranty_value.integer' => 'The warranty duration must be a whole number.',
+            'warranty_value.min'    => 'The warranty duration must be at least 1.',
+            'warranty_terms.max'    => 'The warranty terms cannot be more than 255 characters.',
         ]);
 
+        $warranty = Warranty::normalize($data['warranty_value'] ?? null, $data['warranty_unit'] ?? null);
         $barcodes = BarcodeService::normalizeList($data['barcodes'] ?? []);
         $oldImage = $product->image_path;
         $oldPrice = (float) $product->selling_price;
         $oldName = $product->name;
         $oldThreshold = (int) $product->low_stock_threshold;
+        $oldWarranty = $product->warranty_label;
         $newImage = $r->hasFile('image') ? $r->file('image')->store('products', 'public') : null;
         $removeImage = $r->boolean('remove_image');
 
-        DB::transaction(function () use ($product, $data, $barcodes, $newImage, $removeImage, $oldPrice, $oldName, $oldThreshold) {
-            $payload = Arr::except($data, ['barcodes', 'image', 'remove_image']);
+        DB::transaction(function () use ($product, $data, $barcodes, $newImage, $removeImage, $oldPrice, $oldName, $oldThreshold, $oldWarranty, $warranty) {
+            $payload = Arr::except($data, ['barcodes', 'image', 'remove_image', 'warranty_value', 'warranty_unit']) + $warranty;
             if ($newImage !== null) {
                 $payload['image_path'] = $newImage;
             } elseif ($removeImage) {
@@ -305,6 +331,9 @@ class ProductController extends Controller
             }
             if ($oldThreshold !== (int) $product->low_stock_threshold) {
                 $changes[] = "low-stock limit {$oldThreshold} → {$product->low_stock_threshold}";
+            }
+            if ($oldWarranty !== $product->warranty_label) {
+                $changes[] = "warranty {$oldWarranty} → {$product->warranty_label}";
             }
             $summary = $changes !== [] ? ' (' . implode(', ', $changes) . ')' : '';
 

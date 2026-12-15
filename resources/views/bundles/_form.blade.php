@@ -22,6 +22,40 @@
       'label' => "{$p->product_code} — {$p->name}",
   ])->values();
   $catalogById = $catalogItems->keyBy('id');
+
+  $warrantyDefaults = $warrantyDefaults ?? [
+      'brand_new' => ['value' => 12, 'unit' => 'months'],
+      'pre_owned' => ['value' => 7, 'unit' => 'days'],
+  ];
+  $bundleWarrantyPresets = [
+      ['label' => 'No Warranty', 'value' => '', 'unit' => ''],
+      ['label' => '7 Days', 'value' => 7, 'unit' => 'days'],
+      ['label' => '15 Days', 'value' => 15, 'unit' => 'days'],
+      ['label' => '1 Month', 'value' => 1, 'unit' => 'months'],
+      ['label' => '3 Months', 'value' => 3, 'unit' => 'months'],
+      ['label' => '6 Months', 'value' => 6, 'unit' => 'months'],
+      ['label' => '12 Months', 'value' => 12, 'unit' => 'months'],
+      ['label' => '1 Year', 'value' => 1, 'unit' => 'years'],
+      ['label' => '2 Years', 'value' => 2, 'unit' => 'years'],
+      ['label' => '3 Years', 'value' => 3, 'unit' => 'years'],
+  ];
+  $selectedBundleCondition = old('condition', $bundle->condition ?? 'brand_new');
+  $defaultBundleWarranty = $warrantyDefaults[$selectedBundleCondition] ?? $warrantyDefaults['brand_new'];
+  if ($isEdit) {
+      $editBundleValue = $bundle->warranty_value;
+      $editBundleUnit = $bundle->warranty_unit;
+      if (blank($editBundleUnit) && (int) ($bundle->warranty_days ?? 0) > 0) {
+          $editBundleValue = $bundle->warranty_days;
+          $editBundleUnit = 'days';
+      }
+      $selectedBundleWarrantyValue = old('warranty_value', $editBundleValue ?? '');
+      $selectedBundleWarrantyUnit = old('warranty_unit', $editBundleUnit ?? '');
+  } else {
+      $selectedBundleWarrantyValue = old('warranty_value', ($defaultBundleWarranty['unit'] ?? '') !== '' ? ($defaultBundleWarranty['value'] ?? '') : '');
+      $selectedBundleWarrantyUnit = old('warranty_unit', $defaultBundleWarranty['unit'] ?? '');
+  }
+  $selectedBundleWarrantyUnit = in_array($selectedBundleWarrantyUnit, ['days', 'months', 'years'], true) ? $selectedBundleWarrantyUnit : '';
+  $selectedBundleWarrantyValue = $selectedBundleWarrantyUnit !== '' ? ($selectedBundleWarrantyValue ?? '') : '';
 @endphp
 
 <div class="row g-4 align-items-start mb-5 pb-4">
@@ -36,7 +70,7 @@
 
         <div class="col-md-3">
           <label class="form-label fw-semibold">Condition *</label>
-          <select name="condition" class="form-select @error('condition') is-invalid @enderror" required>
+          <select name="condition" id="bundleConditionSelect" class="form-select @error('condition') is-invalid @enderror" required>
             @foreach(\App\Models\PcBundle::CONDITIONS as $val => $lbl)
               <option value="{{ $val }}" @selected(old('condition', $bundle->condition ?? 'brand_new') === $val)>{{ $lbl }}</option>
             @endforeach
@@ -57,6 +91,52 @@
           @error('selling_price')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
         </div>
 
+        <div class="col-md-5">
+          <label class="form-label fw-semibold" for="warranty-value-input">Bundle Warranty</label>
+          <div class="d-flex flex-wrap gap-2">
+            <input type="number" min="1" max="3650" step="1" inputmode="numeric"
+                   name="warranty_value" id="warranty-value-input"
+                   value="{{ $selectedBundleWarrantyValue }}"
+                   class="form-control @error('warranty_value') is-invalid @enderror"
+                   style="max-width: 120px;" placeholder="e.g. 1"
+                   @disabled($selectedBundleWarrantyUnit === '')>
+            <select name="warranty_unit" id="warranty-unit-select" class="form-select @error('warranty_unit') is-invalid @enderror" style="max-width: 180px;" aria-label="Bundle warranty unit">
+              <option value="" @selected($selectedBundleWarrantyUnit === '')>No Warranty</option>
+              @foreach(\App\Support\Warranty::UNITS as $unitValue => $unitLabel)
+                <option value="{{ $unitValue }}" @selected($selectedBundleWarrantyUnit === $unitValue)>{{ $unitLabel }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="form-text mt-1">Store or assembly warranty for this bundle, separate from loose parts.</div>
+          <div class="d-flex flex-wrap gap-1 mt-2" id="warranty-preset-group" role="group" aria-label="Bundle warranty presets">
+            @foreach($bundleWarrantyPresets as $preset)
+              @php $isActivePreset = (string) $selectedBundleWarrantyUnit === (string) $preset['unit'] && ($preset['unit'] === '' || (string) $selectedBundleWarrantyValue === (string) $preset['value']); @endphp
+              <button type="button"
+                      class="btn btn-sm warranty-preset-btn {{ $isActivePreset ? 'btn-dcte' : 'btn-outline-primary' }}"
+                      data-value="{{ $preset['value'] }}" data-unit="{{ $preset['unit'] }}"
+                      aria-pressed="{{ $isActivePreset ? 'true' : 'false' }}">{{ $preset['label'] }}</button>
+            @endforeach
+          </div>
+          <div class="form-text" id="warranty-selection-text">
+            @if($selectedBundleWarrantyUnit !== '' && (int) $selectedBundleWarrantyValue > 0)
+              Selected: {{ \App\Support\Warranty::label((int) $selectedBundleWarrantyValue, $selectedBundleWarrantyUnit) }} warranty
+            @else
+              No warranty selected.
+            @endif
+          </div>
+          @error('warranty_value')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+          @error('warranty_unit')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+        </div>
+
+        <div class="col-md-7">
+          <label class="form-label fw-semibold">Warranty Terms <span class="text-muted fw-normal">(optional)</span></label>
+          <input type="text" name="warranty_terms" maxlength="255"
+                 value="{{ old('warranty_terms', $bundle->warranty_terms ?? '') }}"
+                 class="form-control @error('warranty_terms') is-invalid @enderror"
+                 placeholder="e.g. 1 Year Store Warranty · Present receipt for claims">
+          @error('warranty_terms')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+
         <div class="col-12">
           <label class="form-label fw-semibold">Bundle Picture <small class="text-muted fw-normal">(optional)</small></label>
           <input type="file" name="image" accept="image/*" class="form-control @error('image') is-invalid @enderror">
@@ -71,7 +151,7 @@
 
         <div class="col-12">
           <label class="form-label fw-semibold">Description</label>
-          <textarea name="description" rows="2" class="form-control" placeholder="Notes, included OS setup, warranty summary...">{{ old('description', $bundle->description ?? '') }}</textarea>
+          <textarea name="description" rows="2" class="form-control" placeholder="Notes, included OS setup...">{{ old('description', $bundle->description ?? '') }}</textarea>
         </div>
 
         <div class="col-12">
@@ -184,6 +264,72 @@
   const priceInput = document.getElementById('bundlePriceInput');
   const priceAutoBtn = document.getElementById('bundlePriceAutoBtn');
   const priceHint = document.getElementById('bundlePriceHint');
+
+  const warrantyDefaults = @json($warrantyDefaults);
+  const bundleCondSelect = document.getElementById('bundleConditionSelect');
+  const warrantyValueInput = document.getElementById('warranty-value-input');
+  const warrantyUnitSelect = document.getElementById('warranty-unit-select');
+  const warrantyPresetButtons = document.querySelectorAll('.warranty-preset-btn');
+  const warrantyText = document.getElementById('warranty-selection-text');
+  let warrantyDirty = false;
+  const warrantyUnitNames = { days: ['Day', 'Days'], months: ['Month', 'Months'], years: ['Year', 'Years'] };
+  const warrantyLabel = (value, unit) => {
+    const n = Number(value);
+    if (!unit || !Number.isFinite(n) || n <= 0) return '';
+    const pair = warrantyUnitNames[unit] || warrantyUnitNames.days;
+    return `${n} ${n === 1 ? pair[0] : pair[1]}`;
+  };
+  const syncWarrantyUi = () => {
+    if (!warrantyValueInput || !warrantyUnitSelect) return;
+    const unit = warrantyUnitSelect.value;
+    const hasWarranty = unit !== '';
+    warrantyValueInput.disabled = !hasWarranty;
+    warrantyValueInput.required = hasWarranty;
+    if (!hasWarranty) warrantyValueInput.value = '';
+    warrantyPresetButtons.forEach(btn => {
+      const active = btn.dataset.unit === unit && (!hasWarranty || String(btn.dataset.value) === String(warrantyValueInput.value));
+      btn.classList.toggle('btn-dcte', active);
+      btn.classList.toggle('btn-outline-primary', !active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (warrantyText) {
+      const label = warrantyLabel(warrantyValueInput.value, unit);
+      warrantyText.textContent = label ? `Selected: ${label} warranty` : 'No warranty selected.';
+    }
+  };
+  const applyBundleWarrantyDefault = (condition) => {
+    if (!warrantyUnitSelect || !warrantyValueInput) return;
+    const def = warrantyDefaults[condition] || warrantyDefaults.brand_new || { value: '', unit: '' };
+    warrantyUnitSelect.value = def.unit || '';
+    warrantyValueInput.value = def.unit ? (def.value || '') : '';
+    syncWarrantyUi();
+  };
+  if (bundleCondSelect) {
+    bundleCondSelect.addEventListener('change', () => {
+      if (warrantyDirty) return;
+      applyBundleWarrantyDefault(bundleCondSelect.value);
+    });
+  }
+  if (warrantyValueInput && warrantyUnitSelect) {
+    warrantyUnitSelect.addEventListener('change', () => {
+      warrantyDirty = true;
+      if (warrantyUnitSelect.value !== '' && (!warrantyValueInput.value || Number(warrantyValueInput.value) < 1)) {
+        warrantyValueInput.value = 1;
+      }
+      syncWarrantyUi();
+    });
+    warrantyValueInput.addEventListener('input', () => {
+      warrantyDirty = true;
+      syncWarrantyUi();
+    });
+    warrantyPresetButtons.forEach(btn => btn.addEventListener('click', () => {
+      warrantyDirty = true;
+      warrantyUnitSelect.value = btn.dataset.unit || '';
+      warrantyValueInput.value = btn.dataset.unit ? (btn.dataset.value || '') : '';
+      syncWarrantyUi();
+    }));
+    syncWarrantyUi();
+  }
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n) => currency + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

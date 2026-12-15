@@ -10,13 +10,34 @@ use App\Models\Setting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ReportController extends Controller
 {
     public function sales(Request $r)
     {
-        $from = $r->input('from', now()->subDays(29)->toDateString());
-        $to = $r->input('to', now()->toDateString());
+        $validated = $r->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => array_values(array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                ($r->filled('from') && $r->filled('to')) ? 'after_or_equal:from' : null,
+            ])),
+        ], [
+            'from.date_format' => 'The start date must be a valid date (YYYY-MM-DD).',
+            'to.date_format' => 'The end date must be a valid date (YYYY-MM-DD).',
+            'to.after_or_equal' => 'The end date must be the same as or later than the start date.',
+        ]);
+
+        $from = $validated['from'] ?? now()->subDays(29)->toDateString();
+        $to = $validated['to'] ?? now()->toDateString();
+
+        if ($to < $from) {
+            throw ValidationException::withMessages([
+                'to' => 'The end date must be the same as or later than the start date.',
+            ]);
+        }
+
         $currency = Setting::getValue('currency_symbol', '₱');
 
         $baseQuery = Sale::completed()

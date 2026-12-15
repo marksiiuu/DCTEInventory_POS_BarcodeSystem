@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Support\LikeSearch;
 use Illuminate\Http\Request;
 
 class AuditLogController extends Controller
@@ -12,7 +13,7 @@ class AuditLogController extends Controller
         $logs = AuditLog::with('user')
             ->when($r->filled('module'), fn ($q) => $q->where('module', $r->module))
             ->when($r->filled('action'), fn ($q) => $q->where('action', $r->action))
-            ->when($r->filled('q'), fn ($q) => $q->where('description', 'like', "%{$r->q}%"))
+            ->when($r->filled('q'), fn ($q) => LikeSearch::where($q, 'description', (string) $r->q))
             ->when($r->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $r->from))
             ->when($r->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $r->to))
             ->latest()
