@@ -141,6 +141,9 @@
               <div>
                 <h6 class="fw-bold mb-1 pos-card-title" title="{{ $b['name'] }}">{{ $b['name'] }}</h6>
                 <div class="text-muted text-truncate pos-meta" title="{{ $b['components_summary'] }}">{{ $b['components_count'] }} parts: {{ $b['components_summary'] }}</div>
+                <div class="pos-meta text-truncate mt-1 {{ $b['has_warranty'] ? 'text-primary' : 'text-muted' }}" title="{{ $b['warranty_terms'] ?: $b['warranty_label'] }}">
+                  <i class="bi {{ $b['has_warranty'] ? 'bi-shield-check' : 'bi-shield' }} me-1"></i>{{ $b['has_warranty'] ? 'Warranty: ' . $b['warranty_label'] : 'No warranty' }}
+                </div>
               </div>
               <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span class="fw-bold text-dark">{{ $currency }}{{ number_format($b['selling_price'], 2) }}</span>
@@ -157,6 +160,9 @@
                   data-stock="{{ (int) $b['quantity'] }}"
                   data-pre-owned="{{ $b['is_pre_owned'] ? '1' : '0' }}"
                   data-components="{{ $b['components_summary'] }}"
+                  data-has-warranty="{{ $b['has_warranty'] ? '1' : '0' }}"
+                  data-warranty-label="{{ $b['warranty_label'] }}"
+                  data-warranty-terms="{{ $b['warranty_terms'] ?? '' }}"
                   {{ $b['quantity'] <= 0 ? 'disabled' : '' }}
                 >
                   <i class="bi bi-plus-lg"></i> Add
@@ -196,6 +202,9 @@
               <div>
                 <h6 class="fw-bold mb-1 pos-card-title" title="{{ $p->name }}">{{ $p->name }}</h6>
                 <div class="text-muted text-truncate pos-meta">{{ $p->brand?->name }} · {{ $p->category?->name }}</div>
+                <div class="pos-meta text-truncate mt-1 {{ $p->has_warranty ? 'text-primary' : 'text-muted' }}" title="{{ $p->warranty_terms ?: $p->warranty_label }}">
+                  <i class="bi {{ $p->has_warranty ? 'bi-shield-check' : 'bi-shield' }} me-1"></i>{{ $p->has_warranty ? 'Warranty: ' . $p->warranty_label : 'No warranty' }}
+                </div>
               </div>
               <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span class="fw-bold text-dark">{{ $currency }}{{ number_format($p->selling_price, 2) }}</span>
@@ -212,6 +221,9 @@
                   data-price="{{ (float) $p->selling_price }}"
                   data-stock="{{ (int) $p->quantity }}"
                   data-pre-owned="{{ $p->is_pre_owned ? '1' : '0' }}"
+                  data-has-warranty="{{ $p->has_warranty ? '1' : '0' }}"
+                  data-warranty-label="{{ $p->warranty_label }}"
+                  data-warranty-terms="{{ $p->warranty_terms ?? '' }}"
                   {{ $p->quantity <= 0 ? 'disabled' : '' }}
                 >
                   <i class="bi bi-plus-lg"></i> Add
@@ -273,17 +285,11 @@
         </div>
         <div class="col-6">
           <label class="form-label small fw-semibold mb-1">Amount Paid ({{ $currency }})</label>
-          <input id="amountPaidInput" type="number" min="0" step="0.01" value="0" class="form-control form-control-sm">
+          <div class="input-group input-group-sm">
+            <input id="amountPaidInput" type="number" min="0" step="0.01" value="0" class="form-control">
+            <button type="button" class="btn btn-outline-primary quick-cash" data-mode="exact">Exact</button>
+          </div>
         </div>
-      </div>
-
-      <!-- Quick Cash Tender Buttons -->
-      <div class="d-flex flex-wrap gap-1 mb-3">
-        <button type="button" class="btn btn-sm btn-outline-primary quick-cash" data-mode="exact">Exact</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="100">{{ $currency }}100</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="500">{{ $currency }}500</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="1000">{{ $currency }}1,000</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary quick-cash" data-amt="5000">{{ $currency }}5,000</button>
       </div>
 
       <div class="bg-light rounded-3 p-3 mb-3 small">
@@ -465,6 +471,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return Math.abs(Number(item.price) - Number(item.original_price)) > 0.004;
   }
 
+  function warrantyHtml(item, includeTerms = false) {
+    if (!item.has_warranty) {
+      return '<div class="text-muted pos-meta"><i class="bi bi-shield me-1"></i>No warranty</div>';
+    }
+    const label = item.warranty_label || 'Warranty';
+    const terms = includeTerms && item.warranty_terms ? ` · ${item.warranty_terms}` : '';
+    const title = item.warranty_terms || label;
+    return `<div class="text-primary pos-meta text-truncate" title="${esc(title)}"><i class="bi bi-shield-check me-1"></i>Warranty: ${esc(label)}${esc(terms)}</div>`;
+  }
+
   function renderCart() {
     const container = document.getElementById('cartItems');
     container.innerHTML = '';
@@ -493,6 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const componentsLine = item.kind === 'bundle' && item.components
         ? `<div class="text-muted text-truncate pos-meta" title="${esc(item.components)}">${esc(item.components)}</div>`
         : '';
+      const warrantyLine = warrantyHtml(item);
       const overridden = isPriceOverridden(item);
 
       row.innerHTML = `
@@ -507,6 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 List price ${fmt(item.original_price)} · ${item.stock} left
                 <span class="badge bg-info text-dark pos-badge-sm ms-1 ${overridden ? '' : 'd-none'} price-override-flag">Price adjusted</span>
               </div>
+              ${warrantyLine}
               ${componentsLine}
             </div>
           </div>
@@ -520,7 +538,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="input-group input-group-sm cart-price-group">
             <span class="input-group-text px-2">${esc(currency)}</span>
-            <input type="number" class="form-control text-end cart-price-input" data-idx="${idx}" value="${Number(item.price).toFixed(2)}" min="0" step="0.01" inputmode="decimal" title="Change the price for this sale only. The product price does not change." aria-label="Unit price for ${esc(item.name)}">
+            <input type="number" class="form-control text-end cart-price-input" data-idx="${idx}" value="${Number(item.price).toFixed(2)}" min="0" step="100" inputmode="decimal" title="Change the price for this sale only. The product price does not change." aria-label="Unit price for ${esc(item.name)}">
           </div>
           <span class="fw-bold text-nowrap cart-line-total">${fmt(item.price * item.quantity)}</span>
         </div>
@@ -649,6 +667,9 @@ document.addEventListener('DOMContentLoaded', () => {
           <div>
             <h6 class="fw-bold mb-1 pos-card-title" title="${esc(p.name)}">${esc(p.name)}</h6>
             <div class="text-muted text-truncate pos-meta" title="${subtitle}">${subtitle}</div>
+            <div class="pos-meta text-truncate mt-1 ${p.has_warranty ? 'text-primary' : 'text-muted'}" title="${esc(p.warranty_terms || p.warranty_label || 'No warranty')}">
+              <i class="bi ${p.has_warranty ? 'bi-shield-check' : 'bi-shield'} me-1"></i>${p.has_warranty ? 'Warranty: ' + esc(p.warranty_label || 'Warranty') : 'No warranty'}
+            </div>
           </div>
           <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="fw-bold text-dark">${fmt(p.selling_price)}</span>
@@ -666,6 +687,9 @@ document.addEventListener('DOMContentLoaded', () => {
               data-stock="${Number(p.quantity)}"
               data-pre-owned="${p.is_pre_owned ? '1' : '0'}"
               data-components="${esc(p.components_summary || '')}"
+              data-has-warranty="${p.has_warranty ? '1' : '0'}"
+              data-warranty-label="${esc(p.warranty_label || 'No warranty')}"
+              data-warranty-terms="${esc(p.warranty_terms || '')}"
               ${p.quantity <= 0 ? 'disabled' : ''}
             >
               <i class="bi bi-plus-lg"></i> Add
@@ -725,6 +749,9 @@ document.addEventListener('DOMContentLoaded', () => {
       stock: Number(btn.dataset.stock),
       is_pre_owned: btn.dataset.preOwned === '1',
       components: btn.dataset.components || '',
+      has_warranty: btn.dataset.hasWarranty === '1',
+      warranty_label: btn.dataset.warrantyLabel || 'No warranty',
+      warranty_terms: btn.dataset.warrantyTerms || '',
     });
   });
 
@@ -783,9 +810,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const taxable = Math.max(0, subtotal - discount);
       const total = taxable + taxable * (taxRate / 100);
       amountPaidManuallyEdited = true;
-      document.getElementById('amountPaidInput').value = btn.dataset.mode === 'exact'
-        ? total.toFixed(2)
-        : Number(btn.dataset.amt).toFixed(2);
+      document.getElementById('amountPaidInput').value = total.toFixed(2);
       updateTotals();
     });
   });
@@ -807,6 +832,9 @@ document.addEventListener('DOMContentLoaded', () => {
       price: data.product.selling_price,
       stock: data.product.quantity,
       is_pre_owned: Boolean(data.product.is_pre_owned),
+      has_warranty: Boolean(data.product.has_warranty),
+      warranty_label: data.product.warranty_label || 'No warranty',
+      warranty_terms: data.product.warranty_terms || '',
     });
     flashProductCard(data.product.id);
     return true;
@@ -913,6 +941,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="min-w-0">
             <div class="fw-semibold text-truncate pos-cart-title">${badges}${esc(item.name)}</div>
             <div class="text-muted pos-meta">${esc(item.code)} · ${item.quantity} × ${fmt(item.price)}${overrideNote}</div>
+            ${warrantyHtml(item, true)}
             ${compLine}
           </div>
         </div>

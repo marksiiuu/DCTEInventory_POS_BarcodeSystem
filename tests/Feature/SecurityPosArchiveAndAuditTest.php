@@ -131,6 +131,8 @@ class SecurityPosArchiveAndAuditTest extends TestCase
             ->assertSee('checkoutConfirmModal', false)
             ->assertSee('confirmCheckoutBtn', false)
             ->assertSee('Review &amp; Confirm Sale', false)
+            ->assertSee('data-mode="exact"', false)
+            ->assertDontSee('data-amt=', false)
             ->assertDontSee('F2</kbd>', false)
             ->assertDontSee('F9</kbd>', false);
 

@@ -30,6 +30,7 @@
     <div class="title">{{ $companyName }} — Inventory Report</div>
     <div class="meta">
       @if($branchName){{ $branchName }} · @endif
+      Movements: {{ $from }} to {{ $to }} ·
       Generated {{ now()->format('M d, Y h:i A') }}
     </div>
   </div>
@@ -114,6 +115,48 @@
           <td class="text-end">{{ $currency }}{{ number_format($p->quantity * (float) $p->selling_price, 2) }}</td>
         </tr>
       @endforeach
+    </tbody>
+  </table>
+
+  <div class="section-title">
+    Stock Movements ({{ $from }} to {{ $to }}@if($movementType) · {{ \App\Models\StockMovement::TYPE_LABELS[$movementType] ?? $movementType }}@endif)
+    — In: +{{ number_format($movementSummary['in_units']) }} · Out: -{{ number_format($movementSummary['out_units']) }} · Net: {{ $movementSummary['net_units'] > 0 ? '+' . number_format($movementSummary['net_units']) : number_format($movementSummary['net_units']) }} ({{ number_format($movementSummary['total']) }} total)
+  </div>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Reference</th>
+        <th>Product</th>
+        <th>Type</th>
+        <th class="text-end">Change</th>
+        <th class="text-end">Before → After</th>
+        <th>Reason</th>
+        <th>Employee</th>
+      </tr>
+    </thead>
+    <tbody>
+      @forelse($stockMovements as $m)
+        @php
+          $typeClass = match ($m->type) {
+            'in' => 'badge-ok',
+            'out' => 'badge-out',
+            default => 'badge-low',
+          };
+        @endphp
+        <tr>
+          <td>{{ $m->created_at->format('M d, Y h:i A') }}</td>
+          <td class="mono">{{ $m->reference }}</td>
+          <td>{{ $m->product?->name ?? 'Deleted product' }} @if($m->product)<span class="mono">({{ $m->product->product_code }})</span>@endif</td>
+          <td><span class="badge {{ $typeClass }}">{{ $m->type_label }}</span></td>
+          <td class="text-end"><strong>{{ $m->delta_label }}</strong></td>
+          <td class="text-end">{{ $m->balance_before ?? '—' }} → {{ $m->balance_after }}</td>
+          <td>{{ $m->reason ?: '—' }}</td>
+          <td>{{ $m->user?->name ?? 'System' }}</td>
+        </tr>
+      @empty
+        <tr><td colspan="8">No stock movements found in this date range.</td></tr>
+      @endforelse
     </tbody>
   </table>
 </body>

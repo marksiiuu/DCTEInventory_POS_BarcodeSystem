@@ -103,6 +103,9 @@ class BarcodeController extends Controller
                 'low_stock_threshold' => (int) $product->low_stock_threshold,
                 'stock_status' => $product->stock_status,
                 'status_badge' => $product->status_badge,
+                'has_warranty' => $product->has_warranty,
+                'warranty_label' => $product->warranty_label,
+                'warranty_terms' => $product->warranty_terms,
                 'show_url' => route('products.show', $product),
             ],
         ]);

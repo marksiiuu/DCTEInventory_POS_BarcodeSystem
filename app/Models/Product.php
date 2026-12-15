@@ -248,6 +248,11 @@ class Product extends Model
         return Warranty::label(null, null, $this->warranty_days !== null ? (int) $this->warranty_days : null);
     }
 
+    public function getHasWarrantyAttribute(): bool
+    {
+        return (int) ($this->warranty_days ?? 0) > 0 || filled($this->warranty_terms);
+    }
+
     public static function formatWarrantyDays(?int $days): string
     {
         return Warranty::label(null, null, $days !== null ? (int) $days : null);

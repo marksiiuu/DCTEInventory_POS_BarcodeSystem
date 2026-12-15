@@ -89,6 +89,11 @@ class ClientUpdatesTest extends TestCase
             'quantity' => 5,
         ]);
 
+        $this->actingAs($cashier)->get('/pos')
+            ->assertOk()
+            ->assertSee('cart-price-input', false)
+            ->assertSee('step="100"', false);
+
         $this->actingAs($cashier)->postJson('/pos', [
             'payment_method' => 'cash',
             'amount_paid' => 18000,
@@ -229,6 +234,23 @@ class ClientUpdatesTest extends TestCase
             ->assertSee('value="12"', false)
             ->assertSee('warranty-preset-btn', false)
             ->assertSee('aria-pressed="true"', false);
+
+        // POS UI, POS JSON API, and barcode lookup expose read-only warranty info.
+        $this->actingAs($cashier)->get('/pos')
+            ->assertOk()
+            ->assertSee('Warranty: 12 Months');
+
+        $this->actingAs($cashier)->getJson('/pos/products?q=Warranty+RTX')
+            ->assertOk()
+            ->assertJsonPath('items.0.has_warranty', true)
+            ->assertJsonPath('items.0.warranty_label', '12 Months')
+            ->assertJsonPath('items.0.warranty_terms', '1 year parts and labor warranty');
+
+        $this->actingAs($cashier)->getJson('/barcode-scanner/lookup?code=' . urlencode($product->product_code))
+            ->assertOk()
+            ->assertJsonPath('product.has_warranty', true)
+            ->assertJsonPath('product.warranty_label', '12 Months')
+            ->assertJsonPath('product.warranty_terms', '1 year parts and labor warranty');
 
         // POS snapshots the warranty label, days, and expiry on the sale item.
         $this->actingAs($cashier)->postJson('/pos', [
@@ -372,5 +394,56 @@ class ClientUpdatesTest extends TestCase
 
         $this->actingAs($manager)->get('/reports/sales?from=2026-12-10&to=2026-12-15&export=csv')
             ->assertOk();
+    }
+
+    public function test_inventory_report_includes_filtered_paginated_and_exportable_stock_movements(): void
+    {
+        $this->travelTo('2026-12-16 10:00:00');
+
+        $staff = $this->makeUserWithRole('Inventory Staff', ['name' => 'Stock Clerk']);
+        $stockService = app(\App\Services\StockService::class);
+        $product = $this->makeProduct(['name' => 'Movement SSD', 'quantity' => 0]);
+
+        $older = $stockService->stockIn($product, 10, 'Initial batch', $staff->id, now()->subDays(45));
+        for ($i = 1; $i <= 11; $i++) {
+            $stockService->stockIn($product, 2, "Restock #{$i}", $staff->id, now()->subDays(2));
+        }
+        $out = $stockService->stockOut($product, 5, 'Defective unit', $staff->id, now()->subDay());
+
+        $this->actingAs($staff)->get('/reports/inventory')
+            ->assertOk()
+            ->assertSee('Stock Movements')
+            ->assertSee('In: +22')
+            ->assertSee('Out: -5')
+            ->assertSee('Net: +17 (12)')
+            ->assertSee($out->reference)
+            ->assertDontSee($older->reference);
+
+        // Filter by movement type and separate movements_page pagination.
+        $this->actingAs($staff)->get('/reports/inventory?movement_type=out')
+            ->assertOk()
+            ->assertSee($out->reference)
+            ->assertDontSee('Restock #1');
+
+        $this->actingAs($staff)->get('/reports/inventory?movements_page=2')
+            ->assertOk()
+            ->assertSee('Restock #1');
+
+        // Reject invalid date ranges.
+        $this->actingAs($staff)->get('/reports/inventory?from=2026-12-16&to=2026-12-01')
+            ->assertRedirect()
+            ->assertSessionHasErrors('to');
+
+        // CSV and PDF exports include stock movements cleanly.
+        $csvRes = $this->actingAs($staff)->get('/reports/inventory?export=movements_csv&movement_type=out')
+            ->assertOk();
+        $csv = $csvRes->streamedContent();
+        $this->assertStringContainsString('Reference', $csv);
+        $this->assertStringContainsString($out->reference, $csv);
+        $this->assertStringNotContainsString('Restock #1', $csv);
+
+        $pdfRes = $this->actingAs($staff)->get('/reports/inventory?export=pdf')->assertOk();
+        $pdfRes->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdfRes->getContent());
     }
 }

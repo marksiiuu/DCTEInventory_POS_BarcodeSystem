@@ -7,36 +7,18 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
+use App\Models\StockMovement;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ReportController extends Controller
 {
     public function sales(Request $r)
     {
-        $validated = $r->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => array_values(array_filter([
-                'nullable',
-                'date_format:Y-m-d',
-                ($r->filled('from') && $r->filled('to')) ? 'after_or_equal:from' : null,
-            ])),
-        ], [
-            'from.date_format' => 'The start date must be a valid date (YYYY-MM-DD).',
-            'to.date_format' => 'The end date must be a valid date (YYYY-MM-DD).',
-            'to.after_or_equal' => 'The end date must be the same as or later than the start date.',
-        ]);
-
-        $from = $validated['from'] ?? now()->subDays(29)->toDateString();
-        $to = $validated['to'] ?? now()->toDateString();
-
-        if ($to < $from) {
-            throw ValidationException::withMessages([
-                'to' => 'The end date must be the same as or later than the start date.',
-            ]);
-        }
+        [$from, $to] = $this->resolveDateRange($r);
 
         $currency = Setting::getValue('currency_symbol', '₱');
 
@@ -123,6 +105,12 @@ class ReportController extends Controller
 
     public function inventory(Request $r)
     {
+        [$from, $to] = $this->resolveDateRange($r);
+        $r->validate([
+            'movement_type' => ['nullable', Rule::in(StockMovement::TYPES)],
+        ]);
+        $movementType = $r->filled('movement_type') ? (string) $r->query('movement_type') : null;
+
         $currency = Setting::getValue('currency_symbol', '₱');
         $products = Product::with(['category', 'brand', 'barcodes'])->orderBy('name')->get();
 
@@ -149,6 +137,35 @@ class ReportController extends Controller
             }, 'inventory-report-' . now()->format('Y-m-d') . '.csv');
         }
 
+        $movementBaseQuery = StockMovement::query()
+            ->when($movementType, fn ($q, $v) => $q->where('type', $v))
+            ->whereDate('created_at', '>=', $from)
+            ->whereDate('created_at', '<=', $to);
+
+        if ($r->query('export') === 'movements_csv') {
+            $rows = (clone $movementBaseQuery)->with(['product', 'user'])->latest()->latest('id')->get();
+
+            return response()->streamDownload(function () use ($rows) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, ['Date', 'Reference', 'Product Code', 'Product', 'Type', 'Change', 'Before', 'After', 'Reason', 'Employee']);
+                foreach ($rows as $m) {
+                    fputcsv($out, [
+                        $m->created_at->format('Y-m-d H:i'),
+                        $m->reference,
+                        $m->product?->product_code ?? '',
+                        $m->product?->name ?? 'Deleted product',
+                        $m->type_label,
+                        $m->delta,
+                        $m->balance_before ?? '',
+                        $m->balance_after,
+                        $m->reason ?? '',
+                        $m->user?->name ?? 'System',
+                    ]);
+                }
+                fclose($out);
+            }, "stock-movements-{$from}-to-{$to}.csv");
+        }
+
         $kpis = [
             'total_skus' => $products->count(),
             'total_units' => $products->sum('quantity'),
@@ -167,13 +184,53 @@ class ReportController extends Controller
             ];
         });
 
+        $inUnits = 0;
+        $outUnits = 0;
+        $countOps = 0;
+        $totalMovements = 0;
+
+        (clone $movementBaseQuery)
+            ->get(['type', 'quantity', 'balance_before', 'balance_after'])
+            ->each(function (StockMovement $m) use (&$inUnits, &$outUnits, &$countOps, &$totalMovements) {
+                $totalMovements++;
+                if ($m->type === 'adjustment') {
+                    $countOps++;
+                }
+                $delta = $m->delta;
+                if ($delta > 0) {
+                    $inUnits += $delta;
+                } elseif ($delta < 0) {
+                    $outUnits += abs($delta);
+                }
+            });
+
+        $movementSummary = [
+            'total' => $totalMovements,
+            'in_units' => $inUnits,
+            'out_units' => $outUnits,
+            'net_units' => $inUnits - $outUnits,
+            'counts' => $countOps,
+        ];
+
         if ($r->query('export') === 'pdf') {
             $settings = Setting::allKeyed();
+            $stockMovements = (clone $movementBaseQuery)
+                ->with(['product', 'user'])
+                ->latest()
+                ->latest('id')
+                ->limit(100)
+                ->get();
+
             $pdf = Pdf::loadView('reports.pdf.inventory', [
                 'currency' => $currency,
                 'products' => $products,
                 'kpis' => $kpis,
                 'categoryBreakdown' => $categoryBreakdown,
+                'from' => $from,
+                'to' => $to,
+                'movementType' => $movementType,
+                'movementSummary' => $movementSummary,
+                'stockMovements' => $stockMovements,
                 'companyName' => $settings['company_name'] ?? 'DCTE',
                 'branchName' => $settings['branch_name'] ?? '',
             ])->setPaper('a4', 'landscape');
@@ -188,6 +245,51 @@ class ReportController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('reports.inventory', compact('currency', 'products', 'kpis', 'categoryBreakdown', 'restockAlerts'));
+        $stockMovements = (clone $movementBaseQuery)
+            ->with(['product', 'user'])
+            ->latest()
+            ->latest('id')
+            ->paginate(10, ['*'], 'movements_page')
+            ->withQueryString();
+
+        return view('reports.inventory', compact(
+            'currency',
+            'products',
+            'kpis',
+            'categoryBreakdown',
+            'restockAlerts',
+            'from',
+            'to',
+            'movementType',
+            'movementSummary',
+            'stockMovements'
+        ));
+    }
+
+    private function resolveDateRange(Request $r): array
+    {
+        $validated = $r->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => array_values(array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                ($r->filled('from') && $r->filled('to')) ? 'after_or_equal:from' : null,
+            ])),
+        ], [
+            'from.date_format' => 'The start date must be a valid date (YYYY-MM-DD).',
+            'to.date_format' => 'The end date must be a valid date (YYYY-MM-DD).',
+            'to.after_or_equal' => 'The end date must be the same as or later than the start date.',
+        ]);
+
+        $from = $validated['from'] ?? now()->subDays(29)->toDateString();
+        $to = $validated['to'] ?? now()->toDateString();
+
+        if ($to < $from) {
+            throw ValidationException::withMessages([
+                'to' => 'The end date must be the same as or later than the start date.',
+            ]);
+        }
+
+        return [$from, $to];
     }
 }
