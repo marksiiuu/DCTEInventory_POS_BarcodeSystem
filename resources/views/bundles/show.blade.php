@@ -106,6 +106,15 @@
           <span class="text-muted">POS Visibility</span>
           <span class="fw-semibold">{{ $bundle->is_active ? 'Enabled' : 'Disabled' }}</span>
         </div>
+        <div class="d-flex justify-content-between text-end">
+          <span class="text-muted">Warranty</span>
+          <span class="fw-semibold">
+            {{ (int) ($bundle->warranty_days ?? 0) > 0 || filled($bundle->warranty_unit) ? $bundle->warranty_label : 'No warranty' }}
+            @if(filled($bundle->warranty_terms))
+              <div class="small text-muted fw-normal">{{ $bundle->warranty_terms }}</div>
+            @endif
+          </span>
+        </div>
       </div>
 
       @if($bundle->description)

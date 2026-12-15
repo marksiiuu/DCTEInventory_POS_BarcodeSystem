@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\LikeSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Hash, Schema};
 use Illuminate\Support\Str;
@@ -28,10 +29,11 @@ class UserController extends Controller
 
         $users = ($isArchived ? User::onlyTrashed() : User::query())
             ->with('roles')
-            ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w
-                ->where('name', 'like', "%{$r->q}%")
-                ->orWhere('username', 'like', "%{$r->q}%")
-                ->orWhere('email', 'like', "%{$r->q}%")))
+            ->when($r->filled('q'), fn ($q) => $q->where(function ($w) use ($r) {
+                LikeSearch::where($w, 'name', (string) $r->q);
+                LikeSearch::where($w, 'username', (string) $r->q, 'or');
+                LikeSearch::where($w, 'email', (string) $r->q, 'or');
+            }))
             ->when($r->filled('role'), fn ($q) => $q->role($r->role))
             ->orderBy('name')
             ->paginate(15)

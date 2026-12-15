@@ -103,8 +103,8 @@
                 @endif
               </div>
               <div class="min-w-0">
-                <div class="fw-semibold text-truncate" style="max-width: 260px;" title="{{ $p->name }}">{{ $p->name }}</div>
-                <div class="small text-muted text-truncate" style="max-width: 260px;">
+                <div class="fw-semibold text-truncate" style="max-width: 300px;" title="{{ $p->name }}">{{ $p->name }}</div>
+                <div class="small text-muted text-truncate" style="max-width: 300px;">
                   {{ $p->brand->name }} · {{ $p->model }}
                   @if($p->is_pre_owned && filled($p->condition_notes))
                     · {{ $p->condition_notes }}

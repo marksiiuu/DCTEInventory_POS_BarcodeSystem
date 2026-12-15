@@ -19,16 +19,18 @@
 
 <!-- Date Range Controls -->
 <div class="card card-body p-4 mb-4">
-  <form method="GET" class="row g-3 align-items-end justify-content-between">
+  <form method="GET" id="salesReportFilterForm" class="row g-3 align-items-end justify-content-between">
     <div class="col-12 col-lg-7">
       <div class="row g-3 align-items-end">
         <div class="col-6 col-sm-4">
-          <label class="form-label small fw-semibold mb-1">From Date</label>
-          <input type="date" name="from" value="{{ $from }}" class="form-control form-control-sm">
+          <label class="form-label small fw-semibold mb-1" for="reportFromDate">From Date</label>
+          <input type="date" id="reportFromDate" name="from" value="{{ $from }}" max="{{ $to }}" required class="form-control form-control-sm @error('from') is-invalid @enderror">
+          @error('from')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-6 col-sm-4">
-          <label class="form-label small fw-semibold mb-1">To Date</label>
-          <input type="date" name="to" value="{{ $to }}" class="form-control form-control-sm">
+          <label class="form-label small fw-semibold mb-1" for="reportToDate">To Date</label>
+          <input type="date" id="reportToDate" name="to" value="{{ $to }}" min="{{ $from }}" required class="form-control form-control-sm @error('to') is-invalid @enderror">
+          @error('to')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-12 col-sm-4">
           <button type="submit" class="btn btn-sm btn-dcte w-100 px-3">
@@ -45,6 +47,54 @@
     </div>
   </form>
 </div>
+
+@push('scripts')
+<script>
+(() => {
+  const form = document.getElementById('salesReportFilterForm');
+  const fromInput = document.getElementById('reportFromDate');
+  const toInput = document.getElementById('reportToDate');
+  if (!form || !fromInput || !toInput) return;
+
+  function syncBounds() {
+    if (fromInput.value) {
+      toInput.min = fromInput.value;
+    } else {
+      toInput.removeAttribute('min');
+    }
+    if (toInput.value) {
+      fromInput.max = toInput.value;
+    } else {
+      fromInput.removeAttribute('max');
+    }
+  }
+
+  fromInput.addEventListener('change', () => {
+    if (fromInput.value && toInput.value && fromInput.value > toInput.value) {
+      toInput.value = fromInput.value;
+    }
+    syncBounds();
+  });
+
+  toInput.addEventListener('change', () => {
+    if (fromInput.value && toInput.value && toInput.value < fromInput.value) {
+      fromInput.value = toInput.value;
+    }
+    syncBounds();
+  });
+
+  form.addEventListener('submit', (e) => {
+    if (fromInput.value && toInput.value && fromInput.value > toInput.value) {
+      e.preventDefault();
+      toInput.value = fromInput.value;
+      syncBounds();
+    }
+  });
+
+  syncBounds();
+})();
+</script>
+@endpush
 
 <!-- KPI Summary -->
 <section class="mb-4 pb-2">

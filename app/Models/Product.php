@@ -2,6 +2,8 @@
 namespace App\Models;
 
 use App\Services\BarcodeService;
+use App\Support\LikeSearch;
+use App\Support\Warranty;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +21,12 @@ class Product extends Model
     protected $fillable = [
         'product_code','name','category_id','brand_id','model','condition','condition_notes',
         'barcode','image_path','selling_price','quantity','low_stock_threshold','description',
+        'warranty_value','warranty_unit','warranty_days','warranty_terms',
+    ];
+
+    protected $casts = [
+        'warranty_value' => 'integer',
+        'warranty_days' => 'integer',
     ];
 
     protected static function booted(): void
@@ -231,15 +239,29 @@ class Product extends Model
         return $q->whereColumn('quantity', '<=', 'low_stock_threshold');
     }
 
+    public function getWarrantyLabelAttribute(): string
+    {
+        if ((int) $this->warranty_value > 0 && filled($this->warranty_unit)) {
+            return Warranty::label((int) $this->warranty_value, (string) $this->warranty_unit);
+        }
+
+        return Warranty::label(null, null, $this->warranty_days !== null ? (int) $this->warranty_days : null);
+    }
+
+    public static function formatWarrantyDays(?int $days): string
+    {
+        return Warranty::label(null, null, $days !== null ? (int) $days : null);
+    }
+
     public function scopeSearch(Builder $q, ?string $term): Builder
     {
-        return $term ? $q->where(fn ($w) => $w
-            ->where('name', 'like', "%$term%")
-            ->orWhere('product_code', 'like', "%$term%")
-            ->orWhere('barcode', 'like', "%$term%")
-            ->orWhere('model', 'like', "%$term%")
-            ->orWhereHas('brand', fn ($br) => $br->where('name', 'like', "%$term%"))
-            ->orWhereHas('barcodes', fn ($b) => $b->where('barcode', 'like', "%$term%"))
-        ) : $q;
+        return $term ? $q->where(function (Builder $w) use ($term) {
+            LikeSearch::where($w, 'name', $term);
+            LikeSearch::where($w, 'product_code', $term, 'or');
+            LikeSearch::where($w, 'barcode', $term, 'or');
+            LikeSearch::where($w, 'model', $term, 'or');
+            $w->orWhereHas('brand', fn (Builder $br) => LikeSearch::where($br, 'name', $term));
+            $w->orWhereHas('barcodes', fn (Builder $b) => LikeSearch::where($b, 'barcode', $term));
+        }) : $q;
     }
 }

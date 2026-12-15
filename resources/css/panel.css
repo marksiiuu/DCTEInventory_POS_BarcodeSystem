@@ -6,6 +6,11 @@
 @import "bootstrap/dist/css/bootstrap.min.css";
 @import "bootstrap-icons/font/bootstrap-icons.css";
 
+/* 17px base instead of the browser default 16px: larger, easier-to-read text everywhere. */
+html {
+  font-size: 106.25%;
+}
+
 :root {
   --dcte-pink: #D82197;
   --dcte-purple: #9D2BBD;
@@ -16,6 +21,8 @@
 
 body {
   font-family: var(--bs-body-font-family);
+  font-size: 1rem;
+  line-height: 1.5;
   background: #f4f6fb;
   color: #0f172a;
 }
@@ -38,7 +45,7 @@ body {
 .page-subtitle {
   display: block;
   color: #64748b;
-  font-size: .84rem;
+  font-size: .9rem;
   margin-top: .125rem;
 }
 
@@ -83,12 +90,17 @@ body {
 }
 
 .table > thead th {
-  font-size: .76rem;
+  font-size: .8rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .03em;
   color: #475569;
   white-space: nowrap;
+}
+
+/* Slightly larger, comfortable-to-read text in data tables (products, sales, stock). */
+.table > tbody > tr > td {
+  font-size: .95rem;
 }
 
 .min-w-0 {

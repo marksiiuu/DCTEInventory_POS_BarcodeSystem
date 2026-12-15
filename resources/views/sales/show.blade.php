@@ -8,6 +8,13 @@
     main { padding: 0 !important; }
     .receipt-card { box-shadow: none !important; border: 1px solid #ddd !important; }
   }
+  .receipt-card { font-size: 1.04rem; }
+  .receipt-card .small,
+  .receipt-card small { font-size: .9rem !important; }
+  .receipt-card .table { font-size: 1rem; }
+  .receipt-card .receipt-badge { font-size: .72rem; }
+  .receipt-card .receipt-note { font-size: .86rem; }
+  .receipt-totals { max-width: 320px; }
 </style>
 @endpush
 
@@ -84,30 +91,54 @@
               <div class="fw-semibold d-flex flex-wrap align-items-center gap-1">
                 <span>{{ $item->product_name }}</span>
                 @if($item->pc_bundle_id || !empty($item->bundle_components))
-                  <span class="badge text-bg-primary" style="font-size:.65rem;">PC BUNDLE</span>
+                  <span class="badge text-bg-primary receipt-badge">PC BUNDLE</span>
                 @endif
                 @if($item->condition === 'pre_owned')
-                  <span class="badge bg-warning text-dark" style="font-size:.65rem;">PRE-OWNED</span>
+                  <span class="badge bg-warning text-dark receipt-badge">PRE-OWNED</span>
+                @endif
+                @if($item->price_overridden)
+                  <span class="badge text-bg-info receipt-badge">PRICE ADJUSTED</span>
                 @endif
               </div>
               <div class="text-muted small font-monospace">
                 {{ $item->product_code }}
               </div>
               @if(!empty($item->bundle_components))
-                <div class="text-muted" style="font-size:.74rem;">
+                <div class="text-muted receipt-note">
                   Components: {{ collect($item->bundle_components)->map(fn ($c) => ((int) $item->quantity * (int) ($c['qty_per_bundle'] ?? 1)) . 'x ' . ($c['product_name'] ?? 'Part'))->implode(', ') }}
+                </div>
+              @endif
+              @if($item->has_warranty)
+                <div class="text-muted receipt-note mt-1 receipt-warranty-line">
+                  <i class="bi bi-shield-check me-1"></i>
+                  @if(filled($item->warranty_label))
+                    <strong>Warranty: {{ $item->warranty_label }}</strong>
+                    @if($item->warranty_expires_at)
+                      · Valid until {{ $item->warranty_expires_at->format('M d, Y') }}
+                    @endif
+                  @else
+                    <strong>Warranty</strong>
+                  @endif
+                  @if(filled($item->warranty_terms))
+                    <div>{{ $item->warranty_terms }}</div>
+                  @endif
                 </div>
               @endif
             </td>
             <td class="text-center">{{ $item->quantity }}</td>
-            <td class="text-end">{{ $currency }}{{ number_format($item->unit_price, 2) }}</td>
+            <td class="text-end">
+              {{ $currency }}{{ number_format($item->unit_price, 2) }}
+              @if($item->price_overridden)
+                <div class="text-muted receipt-note"><s>{{ $currency }}{{ number_format($item->original_unit_price ?? $item->unit_price, 2) }}</s></div>
+              @endif
+            </td>
             <td class="text-end fw-semibold">{{ $currency }}{{ number_format($item->subtotal, 2) }}</td>
           </tr>
         @endforeach
       </tbody>
     </table>
 
-    <div class="ms-auto" style="max-width: 280px;">
+    <div class="ms-auto receipt-totals">
       <div class="d-flex justify-content-between small mb-1">
         <span class="text-muted">Subtotal</span>
         <span>{{ $currency }}{{ number_format($sale->subtotal, 2) }}</span>

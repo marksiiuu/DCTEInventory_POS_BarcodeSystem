@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\StockService;
+use App\Support\LikeSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -19,9 +20,10 @@ class StockMovementController extends Controller
 
         $movements = StockMovement::with(['product', 'user'])
             ->when($type, fn ($q, $v) => $q->where('type', $v))
-            ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w
-                ->where('reference', 'like', "%{$r->q}%")
-                ->orWhereHas('product', fn ($p) => $p->search($r->q))))
+            ->when($r->filled('q'), fn ($q) => $q->where(function ($w) use ($r) {
+                LikeSearch::where($w, 'reference', (string) $r->q);
+                $w->orWhereHas('product', fn ($p) => $p->search($r->q));
+            }))
             ->when($r->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $r->from))
             ->when($r->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $r->to))
             ->latest()->latest('id')

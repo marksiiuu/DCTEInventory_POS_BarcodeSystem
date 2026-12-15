@@ -51,6 +51,34 @@
           <input type="number" min="0" name="low_stock_threshold" id="setThreshold" value="{{ old('low_stock_threshold', $settings['low_stock_threshold']) }}" class="form-control" required>
         </div>
 
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Default Brand New Warranty</label>
+          <div class="input-group">
+            <input type="number" min="1" max="3650" name="default_warranty_brand_new_value" id="setBrandNewWarrantyValue" value="{{ old('default_warranty_brand_new_value', $settings['default_warranty_brand_new_value']) }}" class="form-control" placeholder="e.g. 12">
+            <select name="default_warranty_brand_new_unit" id="setBrandNewWarrantyUnit" class="form-select">
+              <option value="" @selected((string) old('default_warranty_brand_new_unit', $settings['default_warranty_brand_new_unit']) === '')>No Warranty</option>
+              @foreach(\App\Support\Warranty::UNITS as $unitValue => $unitLabel)
+                <option value="{{ $unitValue }}" @selected((string) old('default_warranty_brand_new_unit', $settings['default_warranty_brand_new_unit']) === $unitValue)>{{ $unitLabel }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="form-text">Pre-fills new Brand New product and bundle forms.</div>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Default Pre-Owned Warranty</label>
+          <div class="input-group">
+            <input type="number" min="1" max="3650" name="default_warranty_pre_owned_value" id="setPreOwnedWarrantyValue" value="{{ old('default_warranty_pre_owned_value', $settings['default_warranty_pre_owned_value']) }}" class="form-control" placeholder="e.g. 7">
+            <select name="default_warranty_pre_owned_unit" id="setPreOwnedWarrantyUnit" class="form-select">
+              <option value="" @selected((string) old('default_warranty_pre_owned_unit', $settings['default_warranty_pre_owned_unit']) === '')>No Warranty</option>
+              @foreach(\App\Support\Warranty::UNITS as $unitValue => $unitLabel)
+                <option value="{{ $unitValue }}" @selected((string) old('default_warranty_pre_owned_unit', $settings['default_warranty_pre_owned_unit']) === $unitValue)>{{ $unitLabel }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="form-text">Pre-fills Pre-Owned / Trade-In product forms.</div>
+        </div>
+
         <div class="col-12">
           <label class="form-label small fw-semibold">Receipt Footer Message</label>
           <input name="receipt_footer" id="setFooter" value="{{ old('receipt_footer', $settings['receipt_footer']) }}" class="form-control">
@@ -89,9 +117,17 @@
           <span class="text-muted">POS Tax Applied</span>
           <strong id="prevTax">{{ $settings['tax_rate'] }}%</strong>
         </div>
-        <div class="d-flex justify-content-between">
+        <div class="d-flex justify-content-between border-bottom pb-2">
           <span class="text-muted">New Product Alert Limit</span>
           <strong id="prevThreshold">{{ $settings['low_stock_threshold'] }} units</strong>
+        </div>
+        <div class="d-flex justify-content-between border-bottom pb-2">
+          <span class="text-muted">Default Brand New Warranty</span>
+          <strong id="prevBrandNewWarranty">{{ \App\Support\Warranty::label((int) $settings['default_warranty_brand_new_value'], $settings['default_warranty_brand_new_unit']) }}</strong>
+        </div>
+        <div class="d-flex justify-content-between">
+          <span class="text-muted">Default Pre-Owned Warranty</span>
+          <strong id="prevPreOwnedWarranty">{{ \App\Support\Warranty::label((int) $settings['default_warranty_pre_owned_value'], $settings['default_warranty_pre_owned_unit']) }}</strong>
         </div>
       </div>
     </div>
@@ -115,6 +151,24 @@
   bind('setCurrency', 'prevCurrency', (v) => `${v || '₱'}1,500.00`);
   bind('setTax', 'prevTax', (v) => `${v || 0}%`);
   bind('setThreshold', 'prevThreshold', (v) => `${v || 0} units`);
+
+  const fmtWarranty = (v, u) => {
+    const n = Number(v);
+    if (!u || !Number.isFinite(n) || n <= 0) return 'No warranty';
+    const base = { days: 'Day', months: 'Month', years: 'Year' }[u] || 'Day';
+    return `${n} ${base}${n === 1 ? '' : 's'}`;
+  };
+  const bindWarrantyPreview = (valueId, unitId, outId) => {
+    const val = document.getElementById(valueId);
+    const unit = document.getElementById(unitId);
+    const out = document.getElementById(outId);
+    if (!val || !unit || !out) return;
+    const update = () => { out.textContent = fmtWarranty(val.value, unit.value); };
+    val.addEventListener('input', update);
+    unit.addEventListener('change', update);
+  };
+  bindWarrantyPreview('setBrandNewWarrantyValue', 'setBrandNewWarrantyUnit', 'prevBrandNewWarranty');
+  bindWarrantyPreview('setPreOwnedWarrantyValue', 'setPreOwnedWarrantyUnit', 'prevPreOwnedWarranty');
 })();
 </script>
 @endpush

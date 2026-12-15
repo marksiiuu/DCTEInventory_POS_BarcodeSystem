@@ -19,6 +19,10 @@ class Setting extends Model
         'currency_symbol' => '₱',
         'tax_rate' => '0',
         'low_stock_threshold' => '5',
+        'default_warranty_brand_new_value' => '12',
+        'default_warranty_brand_new_unit' => 'months',
+        'default_warranty_pre_owned_value' => '7',
+        'default_warranty_pre_owned_unit' => 'days',
         'receipt_footer' => 'Thank you for shopping at DCTE! Keep this receipt for warranty claims.',
     ];
 

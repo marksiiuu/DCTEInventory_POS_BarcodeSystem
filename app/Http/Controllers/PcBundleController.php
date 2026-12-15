@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\PcBundle;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Support\Warranty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -40,15 +41,17 @@ class PcBundleController extends Controller
         return view('bundles.create', [
             'products' => $this->componentOptions(),
             'currency' => Setting::getValue('currency_symbol', '₱'),
+            'warrantyDefaults' => Warranty::defaults(),
         ]);
     }
 
     public function store(Request $r)
     {
         $data = $this->validated($r);
+        $warranty = Warranty::normalize($data['warranty_value'] ?? null, $data['warranty_unit'] ?? null);
         $imagePath = $r->hasFile('image') ? $r->file('image')->store('bundles', 'public') : null;
 
-        $bundle = DB::transaction(function () use ($data, $imagePath) {
+        $bundle = DB::transaction(function () use ($data, $imagePath, $warranty) {
             $bundle = PcBundle::create([
                 'bundle_code' => $this->nextBundleCode(),
                 'name' => trim($data['name']),
@@ -56,6 +59,10 @@ class PcBundleController extends Controller
                 'selling_price' => $data['selling_price'],
                 'image_path' => $imagePath,
                 'description' => $data['description'] ?? null,
+                'warranty_value' => $warranty['warranty_value'],
+                'warranty_unit' => $warranty['warranty_unit'],
+                'warranty_days' => $warranty['warranty_days'],
+                'warranty_terms' => filled($data['warranty_terms'] ?? null) ? trim((string) $data['warranty_terms']) : null,
                 'is_active' => (bool) ($data['is_active'] ?? true),
             ]);
 
@@ -96,22 +103,28 @@ class PcBundleController extends Controller
             'bundle' => $bundle,
             'products' => $this->componentOptions(),
             'currency' => Setting::getValue('currency_symbol', '₱'),
+            'warrantyDefaults' => Warranty::defaults(),
         ]);
     }
 
     public function update(Request $r, PcBundle $bundle)
     {
         $data = $this->validated($r);
+        $warranty = Warranty::normalize($data['warranty_value'] ?? null, $data['warranty_unit'] ?? null);
         $oldImage = $bundle->image_path;
         $newImage = $r->hasFile('image') ? $r->file('image')->store('bundles', 'public') : null;
         $removeImage = $r->boolean('remove_image');
 
-        DB::transaction(function () use ($bundle, $data, $newImage, $removeImage) {
+        DB::transaction(function () use ($bundle, $data, $newImage, $removeImage, $warranty) {
             $payload = [
                 'name' => trim($data['name']),
                 'condition' => $data['condition'],
                 'selling_price' => $data['selling_price'],
                 'description' => $data['description'] ?? null,
+                'warranty_value' => $warranty['warranty_value'],
+                'warranty_unit' => $warranty['warranty_unit'],
+                'warranty_days' => $warranty['warranty_days'],
+                'warranty_terms' => filled($data['warranty_terms'] ?? null) ? trim((string) $data['warranty_terms']) : null,
                 'is_active' => (bool) ($data['is_active'] ?? false),
             ];
 
@@ -208,6 +221,7 @@ class PcBundleController extends Controller
             'name' => ['required', 'string', 'max:150'],
             'condition' => ['required', Rule::in(array_keys(PcBundle::CONDITIONS))],
             'selling_price' => ['required', 'numeric', 'min:0'],
+            ...Warranty::rules(),
             'is_active' => ['nullable', 'boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'remove_image' => ['nullable', 'boolean'],
@@ -219,6 +233,11 @@ class PcBundleController extends Controller
             'items.required' => 'Add at least one component product to the bundle.',
             'items.min' => 'Add at least one component product to the bundle.',
             'items.*.product_id.distinct' => 'Each component product can only appear once in a bundle (adjust its quantity instead).',
+            'warranty_unit.in' => 'Select Days, Months, or Years for the warranty.',
+            'warranty_value.required_with' => 'Enter the warranty duration.',
+            'warranty_value.integer' => 'The warranty duration must be a whole number.',
+            'warranty_value.min' => 'The warranty duration must be at least 1.',
+            'warranty_terms.max' => 'The warranty terms cannot be more than 255 characters.',
         ]);
     }
 

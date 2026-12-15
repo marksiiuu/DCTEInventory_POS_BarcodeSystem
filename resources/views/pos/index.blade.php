@@ -25,7 +25,25 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    min-height: 2.35em;
+    font-size: 1rem;
+    line-height: 1.3;
+    min-height: 2.6em;
+  }
+  .pos-cart-title {
+    font-size: .95rem;
+  }
+  .pos-meta {
+    font-size: .84rem;
+  }
+  .pos-badge-sm {
+    font-size: .72rem;
+  }
+  .pos-cart-scroll {
+    max-height: 340px;
+    overflow-y: auto;
+  }
+  .cart-price-group {
+    width: 132px;
   }
 </style>
 @endpush
@@ -121,10 +139,10 @@
             </div>
             <div class="card-body d-flex flex-column justify-content-between p-3">
               <div>
-                <h6 class="fw-bold mb-1 small pos-card-title" title="{{ $b['name'] }}">{{ $b['name'] }}</h6>
-                <div class="text-muted text-truncate" style="font-size:.75rem;" title="{{ $b['components_summary'] }}">{{ $b['components_count'] }} parts: {{ $b['components_summary'] }}</div>
+                <h6 class="fw-bold mb-1 pos-card-title" title="{{ $b['name'] }}">{{ $b['name'] }}</h6>
+                <div class="text-muted text-truncate pos-meta" title="{{ $b['components_summary'] }}">{{ $b['components_count'] }} parts: {{ $b['components_summary'] }}</div>
               </div>
-              <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
+              <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span class="fw-bold text-dark">{{ $currency }}{{ number_format($b['selling_price'], 2) }}</span>
                 <button
                   type="button"
@@ -176,10 +194,10 @@
             </div>
             <div class="card-body d-flex flex-column justify-content-between p-3">
               <div>
-                <h6 class="fw-bold mb-1 small pos-card-title" title="{{ $p->name }}">{{ $p->name }}</h6>
-                <div class="text-muted text-truncate" style="font-size:.75rem;">{{ $p->brand?->name }} · {{ $p->category?->name }}</div>
+                <h6 class="fw-bold mb-1 pos-card-title" title="{{ $p->name }}">{{ $p->name }}</h6>
+                <div class="text-muted text-truncate pos-meta">{{ $p->brand?->name }} · {{ $p->category?->name }}</div>
               </div>
-              <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
+              <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span class="fw-bold text-dark">{{ $currency }}{{ number_format($p->selling_price, 2) }}</span>
                 <button
                   type="button"
@@ -223,11 +241,12 @@
 
       <div id="posAlert" class="alert alert-danger py-2 px-3 small d-none"></div>
 
-      <div id="cartItems" class="vstack gap-2 mb-3" style="max-height: 290px; overflow-y: auto;">
+      <div id="cartItems" class="vstack gap-2 mb-2 pos-cart-scroll">
         <div class="text-center text-muted py-4 small" id="emptyCartMsg">
           No items in cart yet. Scan a barcode or click <strong>Add</strong>.
         </div>
       </div>
+      <div class="form-text mb-2">You can change an item's price in the cart. This affects only this sale, not the product price.</div>
 
       <hr class="my-2">
 
@@ -375,6 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const taxRate = {{ $taxRate }};
   const productsApiUrl = @json(route('pos.products'));
   const cart = [];
+  let amountPaidManuallyEdited = false;
 
   let activeCat = 'all';
   let activeScope = @json($scope);
@@ -433,20 +453,24 @@ document.addEventListener('DOMContentLoaded', () => {
       cart.push({
         ...p,
         kind,
+        original_price: Number(p.original_price ?? p.price),
+        price: Number(p.price),
         quantity: 1,
       });
     }
     renderCart();
   }
 
+  function isPriceOverridden(item) {
+    return Math.abs(Number(item.price) - Number(item.original_price)) > 0.004;
+  }
+
   function renderCart() {
     const container = document.getElementById('cartItems');
-    const emptyMsg = document.getElementById('emptyCartMsg');
     container.innerHTML = '';
 
     if (cart.length === 0) {
-      container.appendChild(emptyMsg);
-      emptyMsg.classList.remove('d-none');
+      container.innerHTML = '<div class="text-center text-muted py-4 small" id="emptyCartMsg">No items in cart yet. Scan a barcode or click <strong>Add</strong>.</div>';
       document.getElementById('checkoutBtn').disabled = true;
       syncProductCardsWithCart();
       updateTotals();
@@ -457,18 +481,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     cart.forEach((item, idx) => {
       const row = document.createElement('div');
-      row.className = 'border rounded-3 p-2 bg-white';
+      row.className = 'border rounded-3 p-2 bg-white cart-item-row';
       const thumb = item.image
         ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" class="w-100 h-100 object-fit-contain p-1">`
         : `<i class="bi ${esc(item.icon || (item.kind === 'bundle' ? 'bi-pc-display' : 'bi-box-seam'))} fs-5 text-secondary"></i>`;
 
       const badges = [
-        item.kind === 'bundle' ? '<span class="badge text-bg-primary me-1" style="font-size:.65rem;">BUNDLE</span>' : '',
-        item.is_pre_owned ? '<span class="badge bg-warning text-dark me-1" style="font-size:.65rem;">PRE-OWNED</span>' : '',
+        item.kind === 'bundle' ? '<span class="badge text-bg-primary me-1 pos-badge-sm">BUNDLE</span>' : '',
+        item.is_pre_owned ? '<span class="badge bg-warning text-dark me-1 pos-badge-sm">PRE-OWNED</span>' : '',
       ].join('');
       const componentsLine = item.kind === 'bundle' && item.components
-        ? `<div class="text-muted text-truncate" style="font-size:.7rem;" title="${esc(item.components)}">${esc(item.components)}</div>`
+        ? `<div class="text-muted text-truncate pos-meta" title="${esc(item.components)}">${esc(item.components)}</div>`
         : '';
+      const overridden = isPriceOverridden(item);
 
       row.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
@@ -477,20 +502,27 @@ document.addEventListener('DOMContentLoaded', () => {
               ${thumb}
             </div>
             <div class="min-w-0">
-              <div class="fw-semibold small text-truncate">${badges}${esc(item.name)}</div>
-              <div class="text-muted" style="font-size:.75rem;">${fmt(item.price)} each · ${item.stock} left</div>
+              <div class="fw-semibold text-truncate pos-cart-title">${badges}${esc(item.name)}</div>
+              <div class="text-muted pos-meta">
+                List price ${fmt(item.original_price)} · ${item.stock} left
+                <span class="badge bg-info text-dark pos-badge-sm ms-1 ${overridden ? '' : 'd-none'} price-override-flag">Price adjusted</span>
+              </div>
               ${componentsLine}
             </div>
           </div>
-          <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-btn" data-idx="${idx}"><i class="bi bi-x-lg"></i></button>
+          <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-btn" data-idx="${idx}" title="Remove item"><i class="bi bi-x-lg"></i></button>
         </div>
-        <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
-          <div class="input-group input-group-sm" style="width: 110px;">
-            <button type="button" class="btn btn-outline-secondary qty-dec" data-idx="${idx}">-</button>
-            <input type="text" class="form-control text-center" value="${item.quantity}" readonly>
-            <button type="button" class="btn btn-outline-secondary qty-inc" data-idx="${idx}">+</button>
+        <div class="d-flex justify-content-between align-items-center mt-2 gap-2 flex-wrap">
+          <div class="input-group input-group-sm" style="width: 112px;">
+            <button type="button" class="btn btn-outline-secondary qty-dec" data-idx="${idx}" aria-label="Decrease quantity">-</button>
+            <input type="text" class="form-control text-center" value="${item.quantity}" readonly aria-label="Quantity">
+            <button type="button" class="btn btn-outline-secondary qty-inc" data-idx="${idx}" aria-label="Increase quantity">+</button>
           </div>
-          <span class="fw-bold small">${fmt(item.price * item.quantity)}</span>
+          <div class="input-group input-group-sm cart-price-group">
+            <span class="input-group-text px-2">${esc(currency)}</span>
+            <input type="number" class="form-control text-end cart-price-input" data-idx="${idx}" value="${Number(item.price).toFixed(2)}" min="0" step="0.01" inputmode="decimal" title="Change the price for this sale only. The product price does not change." aria-label="Unit price for ${esc(item.name)}">
+          </div>
+          <span class="fw-bold text-nowrap cart-line-total">${fmt(item.price * item.quantity)}</span>
         </div>
       `;
       container.appendChild(row);
@@ -515,6 +547,42 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       renderCart();
     });
+    container.querySelectorAll('.cart-price-input').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.dataset.idx);
+        const item = cart[idx];
+        if (!item) return;
+        const raw = inp.value.trim();
+        const value = Number(raw);
+        if (raw === '' || !Number.isFinite(value) || value < 0) {
+          showError('Enter a valid unit price of 0 or more.');
+          return;
+        }
+        clearError();
+        item.price = Math.round(value * 100) / 100;
+        const row = inp.closest('.cart-item-row');
+        const lineTotal = row?.querySelector('.cart-line-total');
+        if (lineTotal) lineTotal.textContent = fmt(item.price * item.quantity);
+        const flag = row?.querySelector('.price-override-flag');
+        if (flag) flag.classList.toggle('d-none', !isPriceOverridden(item));
+        updateTotals();
+      });
+      inp.addEventListener('change', () => {
+        const idx = Number(inp.dataset.idx);
+        const item = cart[idx];
+        if (!item) return;
+        const raw = inp.value.trim();
+        const value = Number(raw);
+        if (raw === '' || !Number.isFinite(value) || value < 0) {
+          showError('Enter a valid unit price of 0 or more.');
+          inp.value = Number(item.price).toFixed(2);
+          return;
+        }
+        clearError();
+        item.price = Math.round(value * 100) / 100;
+        renderCart();
+      });
+    });
 
     syncProductCardsWithCart();
     updateTotals();
@@ -527,8 +595,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const tax = taxable * (taxRate / 100);
     const total = taxable + tax;
     const paidInput = document.getElementById('amountPaidInput');
-    if (Number(paidInput.value) === 0 && total > 0) {
-      paidInput.value = total.toFixed(2);
+    if (!amountPaidManuallyEdited) {
+      paidInput.value = total > 0 ? total.toFixed(2) : '0';
     }
     const paid = Number(paidInput.value || 0);
     const change = Math.max(0, paid - total);
@@ -579,10 +647,10 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="card-body d-flex flex-column justify-content-between p-3">
           <div>
-            <h6 class="fw-bold mb-1 small pos-card-title" title="${esc(p.name)}">${esc(p.name)}</h6>
-            <div class="text-muted text-truncate" style="font-size:.75rem;" title="${subtitle}">${subtitle}</div>
+            <h6 class="fw-bold mb-1 pos-card-title" title="${esc(p.name)}">${esc(p.name)}</h6>
+            <div class="text-muted text-truncate pos-meta" title="${subtitle}">${subtitle}</div>
           </div>
-          <div class="mt-3 d-flex justify-content-between align-items-center gap-2">
+          <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="fw-bold text-dark">${fmt(p.selling_price)}</span>
             <button
               type="button"
@@ -714,6 +782,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const discount = Math.min(Number(document.getElementById('discountInput').value || 0), subtotal);
       const taxable = Math.max(0, subtotal - discount);
       const total = taxable + taxable * (taxRate / 100);
+      amountPaidManuallyEdited = true;
       document.getElementById('amountPaidInput').value = btn.dataset.mode === 'exact'
         ? total.toFixed(2)
         : Number(btn.dataset.amt).toFixed(2);
@@ -782,8 +851,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.getElementById('discountInput').addEventListener('input', updateTotals);
-  document.getElementById('amountPaidInput').addEventListener('input', updateTotals);
-  document.getElementById('clearCartBtn').addEventListener('click', () => { cart.length = 0; document.getElementById('amountPaidInput').value = 0; renderCart(); });
+  document.getElementById('amountPaidInput').addEventListener('input', () => {
+    amountPaidManuallyEdited = true;
+    updateTotals();
+  });
+  document.getElementById('clearCartBtn').addEventListener('click', () => {
+    cart.length = 0;
+    amountPaidManuallyEdited = false;
+    document.getElementById('amountPaidInput').value = 0;
+    renderCart();
+  });
 
   const checkoutModalEl = document.getElementById('checkoutConfirmModal');
   const checkoutModal = new bootstrap.Modal(checkoutModalEl);
@@ -791,6 +868,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('checkoutBtn').addEventListener('click', () => {
     clearError();
     if (cart.length === 0) return;
+
+    const badItem = cart.find(i => !Number.isFinite(Number(i.price)) || Number(i.price) < 0);
+    if (badItem) return showError(`Enter a valid unit price of 0 or more for ${badItem.name}.`);
 
     const totals = computeTotals();
     if (totals.paid < totals.total) {
@@ -813,11 +893,14 @@ document.addEventListener('DOMContentLoaded', () => {
         : `<i class="bi ${esc(item.icon || (item.kind === 'bundle' ? 'bi-pc-display' : 'bi-box-seam'))} text-secondary"></i>`;
 
       const badges = [
-        item.kind === 'bundle' ? '<span class="badge text-bg-primary me-1" style="font-size:.65rem;">BUNDLE</span>' : '',
-        item.is_pre_owned ? '<span class="badge bg-warning text-dark me-1" style="font-size:.65rem;">PRE-OWNED</span>' : '',
+        item.kind === 'bundle' ? '<span class="badge text-bg-primary me-1 pos-badge-sm">BUNDLE</span>' : '',
+        item.is_pre_owned ? '<span class="badge bg-warning text-dark me-1 pos-badge-sm">PRE-OWNED</span>' : '',
       ].join('');
       const compLine = item.kind === 'bundle' && item.components
-        ? `<div class="text-muted" style="font-size:.72rem;">Includes: ${esc(item.components)}</div>`
+        ? `<div class="text-muted pos-meta">Includes: ${esc(item.components)}</div>`
+        : '';
+      const overrideNote = isPriceOverridden(item)
+        ? ` <span class="text-decoration-line-through">${fmt(item.original_price)}</span> <span class="badge bg-info text-dark pos-badge-sm">OVERRIDDEN</span>`
         : '';
 
       const row = document.createElement('div');
@@ -828,12 +911,12 @@ document.addEventListener('DOMContentLoaded', () => {
             ${thumb}
           </div>
           <div class="min-w-0">
-            <div class="fw-semibold small text-truncate">${badges}${esc(item.name)}</div>
-            <div class="text-muted" style="font-size:.75rem;">${esc(item.code)} · ${item.quantity} × ${fmt(item.price)}</div>
+            <div class="fw-semibold text-truncate pos-cart-title">${badges}${esc(item.name)}</div>
+            <div class="text-muted pos-meta">${esc(item.code)} · ${item.quantity} × ${fmt(item.price)}${overrideNote}</div>
             ${compLine}
           </div>
         </div>
-        <div class="fw-bold small text-nowrap">${fmt(item.price * item.quantity)}</div>
+        <div class="fw-bold text-nowrap">${fmt(item.price * item.quantity)}</div>
       `;
       reviewList.appendChild(row);
     });
@@ -870,8 +953,8 @@ document.addEventListener('DOMContentLoaded', () => {
           amount_paid: Number(document.getElementById('amountPaidInput').value || 0),
           notes: document.getElementById('checkoutNotes').value.trim() || null,
           items: cart.map(i => i.kind === 'bundle'
-            ? { type: 'bundle', bundle_id: i.id, quantity: i.quantity }
-            : { type: 'product', product_id: i.id, quantity: i.quantity }),
+            ? { type: 'bundle', bundle_id: i.id, quantity: i.quantity, unit_price: Math.round(Number(i.price) * 100) / 100 }
+            : { type: 'product', product_id: i.id, quantity: i.quantity, unit_price: Math.round(Number(i.price) * 100) / 100 }),
         }),
       });
       const data = await res.json();

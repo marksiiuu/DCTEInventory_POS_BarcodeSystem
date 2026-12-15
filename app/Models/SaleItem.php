@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Warranty;
 use Illuminate\Database\Eloquent\Model;
 
 class SaleItem extends Model
@@ -15,15 +16,47 @@ class SaleItem extends Model
         'condition',
         'quantity',
         'unit_price',
+        'original_unit_price',
+        'price_overridden',
         'subtotal',
         'bundle_components',
+        'warranty_days',
+        'warranty_label',
+        'warranty_terms',
+        'warranty_expires_at',
     ];
 
     protected $casts = [
         'unit_price' => 'decimal:2',
+        'original_unit_price' => 'decimal:2',
+        'price_overridden' => 'boolean',
         'subtotal' => 'decimal:2',
         'bundle_components' => 'array',
+        'warranty_days' => 'integer',
+        'warranty_expires_at' => 'date',
     ];
+
+    public function getWarrantyLabelAttribute(): string
+    {
+        $stored = $this->attributes['warranty_label'] ?? null;
+
+        if (filled($stored)) {
+            return (string) $stored;
+        }
+
+        if ((int) ($this->warranty_days ?? 0) > 0) {
+            return Warranty::label(null, null, (int) $this->warranty_days);
+        }
+
+        return '';
+    }
+
+    public function getHasWarrantyAttribute(): bool
+    {
+        return (int) ($this->warranty_days ?? 0) > 0
+            || filled($this->attributes['warranty_label'] ?? null)
+            || filled($this->warranty_terms);
+    }
 
     public function sale()
     {
