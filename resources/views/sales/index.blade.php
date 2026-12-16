@@ -117,7 +117,7 @@
     </table>
   </div>
   @if($sales->hasPages())
-    <div class="card-footer bg-white">{{ $sales->links() }}</div>
+    <div class="card-footer bg-white">{{ $sales->links('pagination::bootstrap-5') }}</div>
   @endif
 </div>
 @endsection
